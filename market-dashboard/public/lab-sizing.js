@@ -26,16 +26,18 @@
   }
   Lab.add({
     id: 'kelly', group: 1, name: 'Growth-Optimal Sizing',
-    ask: '<b>Too small a stake wastes an edge, and too large a stake lets losses compound.</b> How much of this mix grows your money fastest?',
+    q: 'How Much Should I Invest, And How Much Should Stay In Cash?',
+    ask: 'Invest too little and your money barely grows. Invest too much, by borrowing, and one bad year can undo several good ones. This looks for the point in between.',
+    words: [['1×, 0.5×, 2×', 'How much of your mix you hold. 1× is your mix as it stands, 0.5× is half of it with the rest in cash, and 2× means borrowing to double it.'], ['Full Kelly', 'The size that grows money fastest over the long run. It’s named after John Kelly, who worked out the rule.'], ['Half Kelly', 'Half that size. It’s a calmer choice that gives up a little growth.'], ['Stock premium', 'How much better you expect stocks to do than cash each year.']],
     defaults: {},
-    reading(c) { const k = Engine.kelly(c.M); return { n: k.flat ? '–' : q1(k.fStar, 2) + '×', label: 'Growth-Optimal Size', note: (k.flat ? '' : 'The stake in your mix that grows fastest. ') + standing(k) }; },
+    reading(c) { const k = Engine.kelly(c.M); return { n: k.flat ? '–' : q1(k.fStar, 2) + '×', label: 'Growth-Optimal Size', note: (k.flat ? '' : 'How much of your mix to hold for the fastest growth. ') + standing(k) }; },
     build() {
       return `<p class="find" id="kl-find"></p><div class="half">
         <div><svg class="pic" id="kl-scene" role="img" aria-label="What your portfolio typically becomes after 20 years at each size of stake"></svg>
           <div class="row" style="margin-top:10px"><button class="btn" id="kl-play">Play 20 years</button><span class="note" id="kl-brick"></span></div>
-          <p class="note" style="margin-top:8px">Every pile starts as <span id="kl-start"></span>, the size of your portfolio, and grows at its typical long-run pace. They stand in order of stake, so together they trace a hill. The dashed line is cash alone, and a red pile ends below it.</p>
+          <p class="note" style="margin-top:8px">Every pile starts as <span id="kl-start"></span>, the size of your portfolio, and grows at its typical long-run pace. They stand in order of how much is invested, so together they trace a hill. The dashed line is cash alone, and a red pile ends below it.</p>
           ${Lab.chart('<svg class="pic" id="kl-pic" role="img" aria-label="Long-run growth rate against the size of your stake"></svg><p class="note">Growth is a hill. To the left of the peak you leave growth unused. To the right, bigger swings eat more than the extra return adds.</p>')}</div>
-        <div>${sliderRow('kl-prem', 'Stock Premium Over Cash', 'The assumption this answer leans on most', 0, 8, 0.1, 3.5)}
+        <div>${sliderRow('kl-prem', 'Stock Premium Over Cash', 'How much better stocks do than cash each year. This also changes your Portfolio screen.', 0, 8, 0.1, 3.5)}
           <p id="kl-half" style="margin-top:12px"></p>
           <div class="row" style="margin-top:12px"><button class="btn main" id="kl-full">Use full Kelly</button><button class="btn" id="kl-halfb">Use half Kelly</button></div><p class="note" id="kl-why" style="margin-top:8px"></p>
           <details class="more" style="margin-top:8px"><summary>The Fastest-Growing Mix Of All 14 Holdings</summary><p id="kl-optT" style="margin-bottom:8px"></p><div id="kl-opt"></div><button class="btn" id="kl-optb" style="margin:12px 0">Use this mix</button></details></div></div>`;
@@ -60,7 +62,7 @@
     },
     draw(c) {
       const M = c.M, k = Engine.kelly(M), prem = Engine.premiumOf(c.P);
-      setIf('kl-prem', prem); $('kl-premv').textContent = q1(prem) + ' pts';
+      setIf('kl-prem', prem); $('kl-premv').textContent = q1(prem) + '%';
       // the hill of money: what your portfolio typically becomes at each stake, from the growth rate there
       const gs = STAKES.map(f => { const g = Engine.growthOf(M, f); return isFinite(g) ? g : -9; });
       const tallest = Math.max(c.P.amt * 1.2, ...gs.map(g => g > -5 ? c.P.amt * Math.exp(g * SPAN) : 0)), d = { stakes: STAKES, names: STAKE_NAMES, you: 2, g0: k.g0, top: tallest * 1.02, start: c.P.amt };
@@ -73,7 +75,7 @@
       if (size) {
         const [W, H] = size, fTop = Math.min(k.fmax, 4, Math.max(2, (k.fCash ?? k.fStar * 2) * 1.2));
         const span = Math.max(k.gStar - k.g0, 0.004), y1 = (k.gStar + span * 0.35) * 100, y0 = (k.g0 - span * 1.3) * 100;
-        const A = axes(W, H, 0, fTop, y0, y1, 'Size of your stake', 'Growth a year', { l: 50, tx: [[0, '0'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×']].filter(t => t[0] <= fTop) });
+        const A = axes(W, H, 0, fTop, y0, y1, 'How much of your mix you hold', 'Growth a year', { l: 50, tx: [[0, '0'], [1, '1×'], [2, '2×'], [3, '3×'], [4, '4×']].filter(t => t[0] <= fTop) });
         const pts = range(0, fTop, 90).map(f => [f, Engine.growthOf(M, f) * 100]).filter(p => p[1] >= y0).map(p => [A.X(p[0]), A.Y(p[1])]);
         // labels sit where the curve isn't: "You" above it, the two Kelly marks inside the hill
         const mark = (f, g, name, color, side) => f > fTop ? '' : G.C(A.X(f), A.Y(g * 100), 8, color) +
@@ -86,12 +88,12 @@
           (k.fStar > 0 && !k.flat ? mark(k.fStar / 2, k.gHalf, 'Half', K.deep, 'left') + mark(k.fStar, k.gStar, 'Full Kelly', K.deep, 'under') : '') + mark(1, k.g1, 'You', K.plum, 'above');
       }
       const peak = k.flat ? '<b>Your mix is all cash, so it grows at the same rate at any size.</b>'
-        : k.fStar === 0 ? '<b>At these odds, no stake in this mix grows faster than cash.</b>'
+        : k.fStar === 0 ? '<b>At these odds, plain cash grows faster than any amount of this mix.</b>'
         : `<b>Your money grows fastest holding ${q1(k.fStar, 2)}× this mix${k.fStar > 1.005 ? ', which would take borrowing' : k.fStar < 0.995 ? ', with the rest in cash' : ''}.</b>`;
-      $('kl-find').innerHTML = `${peak} At 1× it grows ${growth(k.g1)} a year. The peak is ${growth(k.gStar)}, and cash alone grows ${growth(k.g0)}.` +
+      $('kl-find').innerHTML = `${peak} As it stands (1×) it grows ${growth(k.g1)} a year. The best size grows ${growth(k.gStar)}, and cash alone grows ${growth(k.g0)}.` +
         (k.fCash ? ` Past ${q1(k.fCash, 2)}×, it would grow more slowly than cash.` : '');
       const kept = k.gStar > k.g0 ? (k.gHalf - k.g0) / (k.gStar - k.g0) : 0;
-      $('kl-half').innerHTML = k.fStar > 0 && !k.flat ? `<b>Half Kelly is ${q1(k.fStar / 2, 2)}×.</b> It keeps ${pc(kept)} of the extra growth over cash with half the swings, which is why practitioners favor it when the odds are only estimates.` : '';
+      $('kl-half').innerHTML = k.fStar > 0 && !k.flat ? `<b>Half Kelly is ${q1(k.fStar / 2, 2)}×.</b> It keeps ${pc(kept)} of the extra growth over cash with half the swings, which is why many professionals prefer it when the odds are only estimates.` : '';
       const canFull = !k.flat && k.fStar > 0 && k.fStar < 0.995, canHalf = !k.flat && k.fStar > 0 && k.fStar / 2 < 0.995;
       $('kl-full').disabled = !canFull; $('kl-halfb').disabled = !canHalf;
       $('kl-why').textContent = k.fStar === 0 || k.flat ? '' : !canFull ? (Math.abs(k.fStar - 1) < 0.005 ? 'You are already at full Kelly.' : 'Full Kelly is above 1×, and the model portfolio can’t borrow.') : 'Each button scales your mix down and puts the rest in cash.';
@@ -135,15 +137,17 @@
   }
   Lab.add({
     id: 'hrp', group: 1, name: 'Hierarchical Risk Parity',
-    ask: '<b>Classic optimizers turn small errors in correlations into wild weights.</b> What if you spread risk using only the sectors’ family tree?',
+    q: 'Am I Leaning Too Hard On One Part Of The Market?',
+    ask: 'This splits your stock money so that no single part of the market causes most of the ups and downs.',
+    words: [['Swing', 'How far something tends to move up or down in a year. A smaller swing is a smoother ride.'], ['Link', 'How closely two things move together. Statisticians call it correlation. It runs from −1 (always opposite) through 0 (unrelated) to 1 (always together).'], ['Risk parity', 'Sharing the ups and downs out evenly, so calmer parts of the market get more money.'], ['The index', 'The US stock market as a whole, with bigger companies counting for more.']],
     defaults: { mode: 'tree', gamma: 0.5 },
-    reading(c) { const t = tree(c); return { n: pc(t.vol(t.h.w), 1), label: 'Risk Parity Tree', note: `Yearly swing of the tree’s stock weights. ${t.own ? 'Your stock mix' : 'The index'} swings ${pc(t.vol(t.yours), 1)}.` }; },
+    reading(c) { const t = tree(c); return { n: pc(t.vol(t.h.w), 1), label: 'Smoother Stock Mix', note: `How much your stocks would swing in a year if the risk were shared out evenly. ${t.own ? 'Your stock mix' : 'The index'} swings ${pc(t.vol(t.yours), 1)}.` }; },
     build(c) {
       return `<p class="find" id="hr-find"></p><div class="half">
         <div><svg class="pic" id="hr-scene" style="height:313px" role="img" aria-label="Your stock money as a river that divides among the sectors"></svg><p class="note" id="hr-note" style="margin-top:6px"></p>
-          ${Lab.chart('<svg class="pic" id="hr-pic" style="height:306px" role="img" aria-label="Family tree of the sectors with the weight each receives"></svg><p class="note">Left, the family tree built from the sectors’ correlations. Bars are the weights it gives. Black marks are your stock mix today, and an arrow means the mark is off the scale.</p>')}</div>
-        <div><div class="tabs"><button data-mode="tree">Risk Parity Tree</button><button data-mode="dial">Shrinkage Dial</button></div>
-          <div id="hr-dial">${sliderRow('hr-g', 'Trust In The Measured Correlations', '0% ignores them. 100% is the minimum-variance mix.', 0, 1, 0.01, c.s.gamma)}</div>
+          ${Lab.chart('<svg class="pic" id="hr-pic" style="height:306px" role="img" aria-label="Family tree of the sectors with the weight each receives"></svg><p class="note">Left, a family tree that puts sectors that move together on nearby branches. Bars are the share of money it gives each. Black marks are your stock mix today, and an arrow means the mark is off the scale.</p>')}</div>
+        <div><div class="tabs"><button data-mode="tree">Family Tree</button><button data-mode="dial">Trust Dial</button></div>
+          <div id="hr-dial">${sliderRow('hr-g', 'How Much To Trust Past Links', '0% ignores how sectors moved together. 100% trusts it fully.', 0, 1, 0.01, c.s.gamma)}</div>
           <h3 style="margin:18px 0 4px">Yearly Swing Of Each Approach</h3><div id="hr-vols"></div>
           <button class="btn main" id="hr-use" style="margin-top:14px">Use these stock weights</button><p class="note" style="margin-top:8px">This reshuffles your stock money only. Treasuries, gold and cash stay put.</p></div></div>`;
     },
@@ -165,8 +169,8 @@
       $('hr-dial').hidden = t.mode !== 'dial';
       $('hr-gv').textContent = pc(t.gamma);
       Lab.scene('hrp', [...t.w, ...t.yours], v => { const pic = $('hr-scene'); if (pic) Scene.river(pic, v, { order, names: Lab.SHORT }); }, [...t.w.map(() => 1 / n), ...t.yours]);
-      $('hr-note').textContent = (t.mode === 'tree' ? 'All your stock money enters on the left and divides at each fork, with more going to the calmer side.' : 'The same forks, with each stream as wide as the dial’s weight.') +
-        ' A wider stream is a bigger weight. The bar at each mouth is what you hold today.';
+      $('hr-note').textContent = (t.mode === 'tree' ? 'All your stock money enters on the left and divides at each fork, with more going to the calmer side.' : 'The same forks, with each stream as wide as the share the dial gives.') +
+        ' A wider stream means more money. The bar at each mouth is what you hold today.';
       const svg = $('hr-pic'), size = sizeOf(svg);
       if (size) {
         const [W] = size, row = 26, y = k => 10 + row * k + row / 2, treeW = Math.min(110, W * 0.2), nameW = W < 480 ? 108 : 132, x0 = treeW + nameW + 10, barW = W - x0 - 58;
@@ -187,11 +191,11 @@
       const who = t.own ? 'Your stock mix' : 'The index', gap = t.own ? `It gives ${ANAME[AS[far]]} ${pc(t.w[far])} where you hold ${pc(t.yours[far])}.`
         : 'You hold no stocks at the moment, so the black marks show the index for comparison.';
       $('hr-find').innerHTML = t.mode === 'tree'
-        ? `<b>The tree’s stock weights swing ${pc(t.vol(t.w), 1)} a year. ${who} swings ${pc(t.vol(t.yours), 1)}.</b> ${gap}`
-        : `<b>At ${pc(t.gamma)} trust in the correlations, the weights swing ${pc(t.vol(t.w), 1)} a year. ${who} swings ${pc(t.vol(t.yours), 1)}.</b> ${gap}` +
-          (t.dial.dropped ? ` ${t.dial.dropped === 1 ? 'One sector drops' : t.dial.dropped + ' sectors drop'} out, because the math would sell ${t.dial.dropped === 1 ? 'it' : 'them'} short and the model portfolio can’t.` : '');
-      const all = [t.own ? ['Your Stock Mix', t.yours, false] : null, ['Index Weights', Engine.MKT, false], ['Risk Parity Tree', t.h.w, t.mode === 'tree'],
-        t.mode === 'dial' ? [`Dial At ${pc(t.gamma)}`, t.dial.w, true] : null, ['Ignore Correlations', Engine.bridge(t.cov, 0).w, false], ['Minimum Variance', Engine.bridge(t.cov, 1).w, false]].filter(Boolean);
+        ? `<b>Split this way, your stocks would swing about ${pc(t.vol(t.w), 1)} a year. ${who} swings ${pc(t.vol(t.yours), 1)}.</b> ${gap}`
+        : `<b>With ${pc(t.gamma)} trust in past links, your stocks would swing about ${pc(t.vol(t.w), 1)} a year. ${who} swings ${pc(t.vol(t.yours), 1)}.</b> ${gap}` +
+          (t.dial.dropped ? ` ${t.dial.dropped === 1 ? 'One sector drops' : t.dial.dropped + ' sectors drop'} out, because the math would bet against ${t.dial.dropped === 1 ? 'it' : 'them'} and this portfolio can’t.` : '');
+      const all = [t.own ? ['Your Stock Mix', t.yours, false] : null, ['The Index', Engine.MKT, false], ['Family Tree', t.h.w, t.mode === 'tree'],
+        t.mode === 'dial' ? [`Dial At ${pc(t.gamma)}`, t.dial.w, true] : null, ['Ignore Past Links', Engine.bridge(t.cov, 0).w, false], ['Trust Them Fully', Engine.bridge(t.cov, 1).w, false]].filter(Boolean);
       const most = Math.max(...all.map(a => t.vol(a[1])));
       $('hr-vols').innerHTML = all.map(([name, w, on]) => barRow(name, pc(t.vol(w), 1), t.vol(w) / most * 100, { color: on ? 'var(--plum)' : 'var(--up)' })).join('');
       $('hr-use').disabled = !t.own;
@@ -241,20 +245,22 @@
   const SHADE = [['var(--plum)', 'var(--onplum)'], ['var(--deep)', 'var(--bg)'], ['var(--up)', 'var(--ink)'], ['var(--sun)', 'var(--ink)'], ['var(--mid)', 'var(--ink)']];
   Lab.add({
     id: 'bets', group: 1, name: 'Effective Bets',
-    ask: '<b>Fourteen holdings are not fourteen bets.</b> When most of them rise and fall together, how many independent bets is your mix really making?',
+    q: 'Am I Really Diversified?',
+    ask: 'Owning many things doesn’t help much if they all fall together. This counts how many truly separate bets you’re making.',
+    words: [['Independent bet', 'Something that rises and falls for its own reasons, whatever the rest is doing.'], ['Risk', 'Here, how much your money moves up and down.'], ['Mix', 'How your money is split among stocks, bonds, gold and cash.']],
     defaults: { f: 0 },
     reading(c) {
       const calm = betsIn(0, c.M.w).n, rec = betsIn(3, c.M.w).n;
       const risky = Engine.volOf(Engine.regimeCov(0), c.M.w) > 1e-9;
-      return risky ? { n: q1(calm), label: 'Independent Bets', note: `How widely your mix’s risk is spread in a steady year. In a recession, ${q1(rec)}.` }
-        : { n: '–', label: 'Independent Bets', note: 'Your mix is all cash, so there is no risk to spread.' };
+      return risky ? { n: q1(calm), label: 'Separate Bets', note: `How many truly separate bets your mix makes in a steady year. In a recession, ${q1(rec)}.` }
+        : { n: '–', label: 'Separate Bets', note: 'Your mix is all cash, so there is no risk to spread.' };
     },
     build() {
       return `<p class="find" id="bt-find"></p><div class="half">
         <div><svg class="pic" id="bt-scene" style="height:236px" role="img" aria-label="Twenty eggs, each five percent of your risk, in the baskets that hold them"></svg>
           <p class="note" style="margin:6px 0 14px">Twenty eggs, each 5% of your mix’s risk. A basket is a source of risk that moves on its own. Eggs in one basket break together.</p><div id="bt-rows"></div></div>
         <div><h3 style="margin-bottom:8px">Kind Of Year</h3><div class="pills" id="bt-kind">${REG.map((r, f) => `<button data-f="${f}">${r.n}</button>`).join('')}</div>
-          <p class="note" style="margin-top:10px">In rougher years the model has prices swing more and stocks move more alike, so separate bets merge.</p>
+          <p class="note" style="margin-top:10px">In rougher years prices swing more and stocks move more alike, so separate bets merge.</p>
           <details class="more" style="margin-top:8px"><summary>Compare With The Preset Mixes</summary><div class="scroll" id="bt-tab"></div></details></div></div>`;
     },
     wire(box) { box.querySelector('#bt-kind').onclick = e => { const b = e.target.closest('[data-f]'); if (b) Lab.ctx('bets').set({ f: +b.dataset.f }); }; },
@@ -272,7 +278,7 @@
       $('bt-rows').innerHTML = shown.map((p, k) => barRow(`Bet ${k + 1}: ${describe(p.vec)}`, pc(p.share), p.share * 100, { color: SHADE[k][0] })).join('') +
         (rest > 0.005 ? barRow('The Rest', pc(rest), rest * 100, { color: 'var(--soft)' }) : '');
       $('bt-find').innerHTML = !parts.length ? '<b>Your mix is all cash, so there is no risk to split.</b>'
-        : `<b>In a ${REG[f].n} year, your mix’s risk is spread like ${q1(b.n)} independent ${Math.abs(b.n - 1) < 0.05 ? 'bet' : 'bets'}.</b> The biggest one carries ${pc(parts[0].share)} of the risk.`;
+        : `<b>In a ${REG[f].n} year, your mix acts like ${q1(b.n)} separate ${Math.abs(b.n - 1) < 0.05 ? 'bet' : 'bets'}.</b> The biggest one carries ${pc(parts[0].share)} of the risk.`;
       const mixes = [['Your Mix', c.M.w]].concat(Object.keys(PRE).filter(k => k !== c.P.preset).map(k => [PRENAME[k], Engine.mixOn(c.M, PRE[k]).w]));
       $('bt-tab').innerHTML = '<table class="num"><tr><th>Mix</th>' + REG.map(r => `<th>${r.n}</th>`).join('') + '</tr>' +
         mixes.map(([name, w]) => `<tr><td>${name}</td>${REG.map((_, k) => `<td>${q1(betsIn(k, w).n)}</td>`).join('')}</tr>`).join('') + '</table>';

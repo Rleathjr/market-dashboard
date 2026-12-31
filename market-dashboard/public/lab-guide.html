@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How To Use The Lab</title>
+<meta name="description" content="What each tool in the Lab is for, how to use it, and an example, in everyday language.">
+<meta name="author" content="Randall Leath">
+<meta name="theme-color" content="#d81e15">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/inter/inter.css">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#d81e15,#c41b13);--bg:light-dark(#fff,#111);--ink:light-dark(#111,#f4f4f2);--soft:light-dark(#5a5a5a,#a9a9a7);--line:light-dark(#d4d4d2,#3a3a3a)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,"Helvetica Neue",Helvetica,Arial,sans-serif}
+header{background:var(--red);color:#fff;padding:18px max(16px,3vw)}header div{max-width:720px;margin:auto;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:space-between}header a{color:#fff;font-weight:700;text-underline-offset:4px;padding-block:8px}header a[aria-current]{text-decoration:none}
+main,footer{max-width:720px;margin:auto;padding:8px 16px 40px}main a,footer a{color:inherit;text-underline-offset:3px;overflow-wrap:anywhere}
+h1{font-size:clamp(36px,7vw,56px);line-height:1;letter-spacing:-.045em;margin:36px 0 12px}h2{font-size:clamp(25px,4vw,32px);line-height:1.1;letter-spacing:-.035em;border-top:3px solid var(--ink);padding-top:16px;margin:48px 0 16px}h3{font-size:20px;line-height:1.3;letter-spacing:-.015em;margin:36px 0 8px;scroll-margin-top:16px}h2+h3{margin-top:20px}
+p{margin:0 0 14px}ol,ul{padding-left:24px;margin:0 0 16px}li{margin-bottom:8px}.by,footer{color:var(--soft);font-size:15px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}th{border-color:var(--ink)}@media(max-width:560px){td,th{font-size:15px}}
+:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+</style></head><body>
+<header><div><a href="/">Back To The Dashboard</a><a href="/guide">Dashboard Guide</a><a href="/lab-guide" aria-current="page">Lab Guide</a></div></header>
+<main><h1>How To Use The Lab</h1><p class="by">By Randall Leath</p>
+<p>The Lab is a second opinion on your investing plan. Each tool asks one plain question, such as “What if I’m wrong?”, and answers it for the way your money is split. You don’t need a finance or math background. Open it at <a href="/#lab">the Lab tab</a>.</p>
+<h2>Before You Start</h2>
+<ol>
+<li><strong>Set up the Portfolio screen first.</strong> Enter your amount and pick how your money is split. Most Lab tools use those choices.</li>
+<li><strong>Open one tool at a time.</strong> Read the bold sentence first, because that’s the answer. Then look at the picture.</li>
+<li><strong>Move a slider and watch.</strong> You can’t break anything.</li>
+<li><strong>Watch for buttons that start with “Use”.</strong> They change your portfolio. An Undo button appears right after.</li>
+<li><strong>Skip the formulas.</strong> They’re there for people who want them. The tools work without them.</li>
+</ol>
+<h3>Four Words You’ll See</h3>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>What It Means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mix</td>
+<td>How your money is split among stocks, bonds, gold and cash</td>
+</tr>
+<tr>
+<td>Odds</td>
+<td>How likely you think each kind of year is</td>
+</tr>
+<tr>
+<td>Scenario</td>
+<td>One possible version of the future, such as a mild recession</td>
+</tr>
+<tr>
+<td>Swing</td>
+<td>How far your money tends to move up or down in a year</td>
+</tr>
+</tbody>
+</table>
+<p>The examples below use $10,000 in the starting mix, about 60% stocks, for one year. They were taken on December 31, 2026, so your numbers will differ.</p>
+<h2>Beliefs: Checking What You Expect</h2>
+<h3 id="pool">I Think Something Will Happen. What Else Would Have To Be True?</h3>
+<p><strong>Tool: Entropy Pooling.</strong> You tell it one thing you expect, and it adjusts the odds of everything else to match, changing as little as it can.</p>
+<ol>
+<li>Under Your Views, pick a topic, such as Technology.</li>
+<li>Drag I Expect to the number you believe.</li>
+<li>Look at the water tanks. Each tank is one possible future, and more water means more likely. The line shows where the water was before.</li>
+<li>If you agree with the new odds, press <strong>Use these odds</strong>.</li>
+</ol>
+<p><strong>Example:</strong> say you expect technology to gain 6.6%, less than the 10.6% your odds suggest. For that to be true, an AI Bust has to be more likely, so its odds rise from 7% to 12%.</p>
+<p><a href="/#lab-pool">Open Entropy Pooling</a></p>
+<h3 id="robust">What If I’m Wrong?</h3>
+<p><strong>Tool: Robust Worst Case.</strong> Your odds are a best guess. This shows how bad an average year could be if they’re a bit off.</p>
+<ol>
+<li>Drag How Far Off Your Odds Might Be. Further right means you trust your odds less.</li>
+<li>Read the needle on the dial. That’s the worst average result at that level of doubt.</li>
+<li>Read which futures cause the damage. Those are worth thinking about most.</li>
+</ol>
+<p><strong>Example:</strong> you expect to gain about $660. If your odds are slightly off, it could be nearer $410. A little more doubt than that, and plain cash would do better.</p>
+<p><a href="/#lab-robust">Open Robust Worst Case</a></p>
+<h3 id="feel">Could I Actually Live With This?</h3>
+<p><strong>Tool: Probability Weighting.</strong> Most people feel a loss about twice as strongly as a gain of the same size, and they worry about rare disasters more than the odds justify. This shows how your mix would feel to someone like that.</p>
+<ol>
+<li>Leave the sliders alone at first. They’re set to what experiments found in real people.</li>
+<li>Compare the two bars: what your mix earns on average, and how it feels.</li>
+<li>If losses bother you more than most people, move the second slider to the right.</li>
+</ol>
+<p><strong>Example:</strong> a mix that gains about $670 on average can feel like losing $30. A gap that wide is a warning that you might panic and sell at a bad time.</p>
+<p><a href="/#lab-feel">Open Probability Weighting</a></p>
+<h2>Sizing And Structure: How Much, And Where?</h2>
+<h3 id="kelly">How Much Should I Invest, And How Much Should Stay In Cash?</h3>
+<p><strong>Tool: Growth-Optimal Sizing.</strong> Invest too little and your money barely grows. Invest too much, by borrowing, and one bad year can undo several good ones. This looks for the point in between.</p>
+<ol>
+<li>Press <strong>Play 20 years</strong>. Each pile of bricks starts with your amount and invests a different share of it. 1× is your mix as it stands. 2× means borrowing to double it.</li>
+<li>Find the tallest pile. Red piles did worse than cash.</li>
+<li>Press <strong>Use half Kelly</strong> for the cautious choice. “Kelly” is the name of the person who worked out the rule.</li>
+</ol>
+<p><strong>Example:</strong> this mix grows fastest with 92% invested and 8% in cash. The cautious choice, about 46% invested, keeps three-quarters of the extra growth with half the swings.</p>
+<p><strong>Take care:</strong> the slider here, Stock Premium Over Cash, sets how much better you think stocks will do than cash. It changes your Portfolio screen too, and there’s no Undo for it.</p>
+<p><a href="/#lab-kelly">Open Growth-Optimal Sizing</a></p>
+<h3 id="hrp">Am I Leaning Too Hard On One Part Of The Market?</h3>
+<p><strong>Tool: Hierarchical Risk Parity.</strong> It splits your stock money so that no single part of the market causes most of the ups and downs.</p>
+<ol>
+<li>Follow the river from left to right. A wider stream means more money goes there.</li>
+<li>Compare each stream with the bar at its end, which is what you have now.</li>
+<li>Press <strong>Use these stock weights</strong> if you prefer its split. Your bonds, gold and cash don’t move.</li>
+</ol>
+<p><strong>Example:</strong> one-third of the stock money is in technology. This would cut it to 6%, and the stock part would swing about 11% a year, down from 15%. It only makes the ride smoother. It doesn’t predict which part will do best.</p>
+<p><a href="/#lab-hrp">Open Hierarchical Risk Parity</a></p>
+<h3 id="bets">Am I Really Diversified?</h3>
+<p><strong>Tool: Effective Bets.</strong> Owning many things doesn’t help much if they all fall together. This counts how many truly separate bets you’re making.</p>
+<ol>
+<li>Look at the eggs and baskets. Eggs in the same basket break together.</li>
+<li>Read what Bet 1 is. That’s where most of your risk sits.</li>
+<li>Press Recession to see if your baskets merge in a bad year.</li>
+</ol>
+<p><strong>Example:</strong> the starting mix can hold up to 14 different things but acts like fewer than two separate bets. The stock market as a whole drives 90% of its ups and downs.</p>
+<p><a href="/#lab-bets">Open Effective Bets</a></p>
+<h2>Evidence: Should I Believe This?</h2>
+<h3 id="voi">Is This Forecast Worth Paying For?</h3>
+<p><strong>Tool: Value Of Information.</strong> A forecast only helps if it changes what you do. This puts a number on that.</p>
+<ol>
+<li>Pick a question, such as Recession Or Not?</li>
+<li>Set how often the forecaster is right. The note shows what a pure guess would score.</li>
+<li>Read the bold sentence to see how much extra growth the forecast could add.</li>
+</ol>
+<p><strong>Example:</strong> someone who names the kind of year correctly 7 times out of 10 could add about 3.7% a year, for a person who acts on every call. Few forecasters are that good.</p>
+<p><a href="/#lab-voi">Open Value Of Information</a></p>
+<h3 id="noise">Is This Pattern Real, Or Just Chance?</h3>
+<p><strong>Tool: Spurious Information.</strong> Two things can seem to move together by luck, especially when you’ve only watched them for a short time. This shows which links are strong enough to trust.</p>
+<ol>
+<li>Set how many days of data you have.</li>
+<li>Look at the web. A solid line is a link you can trust. A dotted line could be luck.</li>
+<li>Press <strong>Deal two more</strong> to watch two unrelated coin-flip games look connected.</li>
+</ol>
+<p><strong>Example:</strong> with about a year of data, 39 of the 55 links between parts of the market look real. The other 16 could be chance.</p>
+<p><a href="/#lab-noise">Open Spurious Information</a></p>
+<h3 id="dsr">Is This Person Skilled, Or Just Lucky?</h3>
+<p><strong>Tool: Deflated Sharpe Ratio.</strong> If enough people flip coins, someone gets ten heads in a row. In the same way, if you test enough strategies, one will look brilliant by luck.</p>
+<ol>
+<li>Enter the track record’s Sharpe ratio, a common score for how much an investment earned for the bumps along the way. Higher is better, and it’s often listed in a fund’s details.</li>
+<li>Enter how many years the record covers.</li>
+<li>Set how many versions were tried before this one was chosen, including the ones thrown away.</li>
+<li>Press <strong>Run it again</strong> to see how good pure luck can look.</li>
+</ol>
+<p><strong>Example:</strong> a record with a score of 1 over three years looks 95% sure to be skill. If it was the best of 20 attempts, that drops to 43%, worse than a coin flip.</p>
+<p><a href="/#lab-dsr">Open Deflated Sharpe Ratio</a></p>
+<h3 id="base">How Do Companies Like This Usually Turn Out?</h3>
+<p><strong>Tool: Base Rates</strong>, at the bottom of the Lab. Before you believe a company is special, check what happened to others like it.</p>
+<ol>
+<li>Pick the part of the market, then the industry.</li>
+<li>Set how much the company earns today on the money put into it, and see where similar companies usually end up.</li>
+<li>Under Is That Growth Realistic?, enter the growth you expect and see how rare it has been.</li>
+</ol>
+<p><strong>Example:</strong> when a technology company earns more than its rivals, only about a third of that lead is usually left after five years.</p>
+<p><a href="/#base">Open Base Rates</a></p>
+<h2>Your First 15 Minutes</h2>
+<p>Try just these three, in this order. The rest can wait.</p>
+<ol>
+<li><strong>Effective Bets:</strong> find out if you’re as spread out as you think.</li>
+<li><strong>Robust Worst Case:</strong> see what happens if you’re a little wrong.</li>
+<li><strong>Probability Weighting:</strong> ask yourself if you could sit through it.</li>
+</ol>
+<p>Then go back to Portfolio, change one thing, and see how the range of outcomes moves.</p>
+<h2>Good To Know</h2>
+<ul>
+<li><strong>These are estimates, not promises.</strong> The Lab imagines twelve possible futures. Real life can do something else.</li>
+<li><strong>The answers depend on your odds.</strong> If you change what you believe, the answers change too.</li>
+<li><strong>Past behavior is a guide, not a rule.</strong> The tools assume stocks will keep moving much as they did over the past year.</li>
+<li><strong>This is for learning.</strong> It isn’t advice about what to buy or sell.</li>
+</ul>
+</main>
+<footer><p>For learning, not investment advice.</p></footer>
+</body></html>

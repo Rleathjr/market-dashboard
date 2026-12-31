@@ -36,12 +36,14 @@
   const holdings = w => w.map((x, a) => [x, a]).filter(p => p[0] >= 0.05).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([x, a]) => `${Lab.SHORT[a]} ${pc(x)}`).join(', ');
   Lab.add({
     id: 'voi', group: 2, name: 'Value Of Information',
-    ask: '<b>Forecasts cost time and money.</b> How much growth would a good answer to one question add to your portfolio?',
+    q: 'Is This Forecast Worth Paying For?',
+    ask: 'A forecast only helps if it changes what you do. This shows how much faster your money could grow if you acted on a good one.',
+    words: [['Forecast', 'Someone’s answer to the question you pick, given before the year begins.'], ['Extra growth', 'How much more your money would grow each year, compared with having no forecast.']],
     defaults: { q: 'kind', acc: 0.7 },
     reading(c) {
       const f = forecast(c);
       return f.A < 2 ? { n: '–', label: 'Value Of Information', note: 'Your odds leave this question with one answer.' }
-        : { n: '+' + points(f.v.value), label: 'Value Of Information', note: `Points of growth a year from a forecast that is right ${pc(f.acc)} of the time.` };
+        : { n: '+' + points(f.v.value) + '%', label: 'Value Of Information', note: `Extra growth a year from a forecast that is right ${pc(f.acc)} of the time.` };
     },
     build(c) {
       return `<p class="find" id="vi-find"></p><div class="half">
@@ -85,11 +87,11 @@
           G.L(A.X(f.acc), A.Y(0), A.X(f.acc), A.Y(f.v.value * 100), K.plum, 2) + G.C(A.X(f.acc), A.Y(f.v.value * 100), 8, K.plum) +
           (A.X(f.acc) > A.l + 80 ? G.T(A.X(f.acc) - 12, A.Y(f.v.value * 100) - 12, '+' + points(f.v.value, 2), 'end', 800) : G.T(A.X(f.acc) + 12, A.Y(f.v.value * 100) - 12, '+' + points(f.v.value, 2), 'start', 800));
       }
-      $('vi-find').innerHTML = `<b>A forecaster who answers this right ${pc(f.acc)} of the time is worth ${points(f.v.value, 2)} points of growth a year to you.</b> A perfect one is worth ${points(f.best, 2)}.`;
+      $('vi-find').innerHTML = `<b>A forecaster who answers this right ${pc(f.acc)} of the time could add about ${points(f.v.value)}% to your growth each year.</b> One who is never wrong could add ${points(f.best)}%.`;
       $('vi-side').innerHTML = f.acc < 0.9995
-        ? `In a year when the forecast is right, acting on it adds <b>${points(f.v.whenRight)} points</b>. When it is wrong, it costs <b>${points(-f.v.whenWrong)}</b>.`
+        ? `In a year when the forecast is right, acting on it adds <b>${points(f.v.whenRight)}%</b>. When it is wrong, it costs you <b>${points(-f.v.whenWrong)}%</b>.`
         : 'A forecast that is never wrong can only help.';
-      $('vi-cap').innerHTML = f.cap > 1e-9 ? `The forecast carries ${q1(f.v.bits, 2)} bits. An investor who could bet on the answer itself could turn that into at most ${points(f.cap)} points a year. With 14 long-only holdings you capture ${pc(Math.min(1, f.v.value / f.cap))} of that.` : '';
+      $('vi-cap').innerHTML = f.cap > 1e-9 ? `There’s a ceiling on what any forecast can add. For this one it’s ${points(f.cap)}% a year, for someone who could bet on the answer directly. Buying and holding these 14 things captures ${pc(Math.min(1, f.v.value / f.cap))} of that.` : '';
       $('vi-plans').innerHTML = f.v.plans.slice().sort((a, b) => b.p - a.p).map(p => `<p style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${f.answers[p.answer][0]}</b> <span class="note">forecast ${pc(p.p)} of the time</span><br>${holdings(p.w)}</p>`).join('') +
         `<p class="note" style="margin-top:8px">With no forecast you would hold ${holdings(f.v.base.w)}. These are the fastest-growing mixes, so they are concentrated.</p>`;
     },
@@ -147,16 +149,18 @@
   }
   Lab.add({
     id: 'noise', group: 2, name: 'Spurious Information',
-    ask: '<b>Measure how sectors move together and part of what you find is an artifact of too little data.</b> How much?',
+    q: 'Is This Pattern Real, Or Just Chance?',
+    ask: 'Two things can seem to move together by luck, especially when you’ve only watched them for a short time. This shows which links are strong enough to trust.',
+    words: [['Link', 'How closely two things move together. Statisticians call it correlation. It runs from −1 (always opposite) through 0 (unrelated) to 1 (always together).'], ['Sector', 'One part of the stock market, such as energy or health care.'], ['Trading day', 'A day the stock market is open. There are about 252 in a year.']],
     defaults: { T: 252 },
-    reading(c) { const s = sample(c); return { n: `${s.clear}/${PAIRS}`, label: 'Links Clear Of Noise', note: `Sector pairs whose correlation stands clear of noise with ${s.T} days of data.` }; },
+    reading(c) { const s = sample(c); return { n: `${s.clear}/${PAIRS}`, label: 'Links You Can Trust', note: `Links between sectors strong enough to trust after ${s.T} days of data. The rest could be luck.` }; },
     build(c) {
       pairFresh = true;
       return `<p class="find" id="ns-find"></p><div class="half">
-        <div><svg class="pic" id="ns-scene" role="img" aria-label="A web joining the sector pairs whose correlation stands clear of noise"></svg>
-          <p class="note" style="margin-top:6px">A line joins two sectors whose link stands clear of noise. It is blue when they move together and red when they move apart, and thicker when the link is stronger. A dotted line is a link that can’t be told from zero.</p>
-          ${Lab.chart('<svg class="pic" id="ns-pic" role="img" aria-label="Which sector pairs have correlations that stand clear of noise"></svg><p class="note">Each square is one pair of sectors, the one at the end of its row and the one above its column. Blue pairs move together and red pairs move apart. Grey ones can’t be told from zero.</p>', 'See The Grid')}</div>
-        <div>${sliderRow('ns-T', 'Days Of Data', 'The correlations here were measured over 252 trading days', 30, 750, 10, c.s.T)}<p id="ns-info" style="margin-top:12px"></p><p id="ns-edge" style="margin-top:10px"></p>
+        <div><svg class="pic" id="ns-scene" role="img" aria-label="A web joining the sector pairs whose link is strong enough to trust"></svg>
+          <p class="note" style="margin-top:6px">A solid line joins two sectors whose link you can trust. It is blue when they move together and red when they move apart, and thicker when the link is stronger. A dotted line could be luck.</p>
+          ${Lab.chart('<svg class="pic" id="ns-pic" role="img" aria-label="Which sector pairs have links strong enough to trust"></svg><p class="note">Each square is one pair of sectors, the one at the end of its row and the one above its column. Blue pairs move together and red pairs move apart. Grey ones could be luck.</p>', 'See The Grid')}</div>
+        <div>${sliderRow('ns-T', 'Days Of Data', 'These links were measured over 252 trading days, about a year', 30, 750, 10, c.s.T)}<p id="ns-info" style="margin-top:12px"></p><p id="ns-edge" style="margin-top:10px"></p>
           <h3 style="margin-top:22px">Two Strangers</h3><svg class="pic" id="ns-pair" style="height:120px;margin-top:10px" role="img" aria-label="Two unrelated random series drawn side by side"></svg>
           <p id="ns-luck" style="margin-top:8px"></p><button class="btn" id="ns-deal" style="margin-top:10px">Deal two more</button></div></div>`;
     },
@@ -168,8 +172,8 @@
       // two series with nothing in common, to show how large a correlation luck alone produces
       const pair = strangers(s.T), pairPic = $('ns-pair');
       if (pairFresh) { pairFresh = false; Anim.play('lab:noise-pair', 900, k => Scene.strangers(pairPic, [k], pair)); } else if (!Anim.playing('lab:noise-pair')) Scene.strangers(pairPic, [1], pair);
-      $('ns-luck').innerHTML = `Two series of coin flips with nothing in common, over ${s.T} days. By luck alone their daily moves correlate <b>${Math.abs(pair.r) < 0.005 ? '0.00' : signed(pair.r, 2)}</b>, ` +
-        (Math.abs(pair.r) > s.floor ? 'which would pass for a real link.' : `inside the ±${q1(s.floor, 2)} that can’t be told from zero.`);
+      $('ns-luck').innerHTML = `Two series of coin flips with nothing in common, over ${s.T} days. By luck alone, the link between them measures <b>${Math.abs(pair.r) < 0.005 ? '0.00' : signed(pair.r, 2)}</b>, ` +
+        (Math.abs(pair.r) > s.floor ? 'which would pass for a real link.' : `too weak to trust, since anything under ${q1(s.floor, 2)} could be luck.`);
       const svg = $('ns-pic'), size = sizeOf(svg);
       if (size) {
         const [W] = size, cell = Math.min(34, (W - 66) / (NSEC - 1)), y = i => 4 + i * cell;
@@ -177,21 +181,21 @@
         for (let i = 0; i < NSEC; i++) {
           for (let j = 0; j < i; j++) {
             const r = COR[i][j], on = Math.abs(r) > s.floor;
-            o += `<rect x="${q1(j * cell)}" y="${q1(y(i))}" width="${q1(cell - 2)}" height="${q1(cell - 2)}" fill="${on ? (r > 0 ? K.up : K.dn) : K.mid}" opacity="${on ? q1(0.4 + 0.6 * Math.abs(r), 2) : 1}"><title>${SECT[AS[i]]} and ${SECT[AS[j]]}: ${q1(r, 2)}${on ? '' : ', not clear of noise'}</title></rect>`;
+            o += `<rect x="${q1(j * cell)}" y="${q1(y(i))}" width="${q1(cell - 2)}" height="${q1(cell - 2)}" fill="${on ? (r > 0 ? K.up : K.dn) : K.mid}" opacity="${on ? q1(0.4 + 0.6 * Math.abs(r), 2) : 1}"><title>${SECT[AS[i]]} and ${SECT[AS[j]]}: ${q1(r, 2)}${on ? '' : ', could be luck'}</title></rect>`;
           }
           o += G.T(i * cell + 5, y(i) + cell / 2 + 4, ABBR[i], 'start', 600);
         }
         svg.innerHTML = o;
         svg.style.height = q1(NSEC * cell + 8) + 'px';
       }
-      $('ns-find').innerHTML = `<b>With ${s.T} days of data, ${s.clear} of the ${PAIRS} sector pairs have a correlation that stands clear of noise.</b> Anything weaker than ±${q1(s.floor, 2)} could be luck.`;
-      $('ns-info').innerHTML = `<b>Shared information.</b> The 11 sectors appear to share ${q1(s.shared, 2)} bits. With ${s.T} days of data, noise alone would create ${q1(s.noise, 2)} bits, ${s.noise < s.shared ? pc(s.noise / s.shared) + ' of that' : 'more than the whole of it'}.`;
+      $('ns-find').innerHTML = `<b>With ${s.T} days of data, ${s.clear} of the ${PAIRS} links between sectors are strong enough to trust.</b> Any link weaker than ${q1(s.floor, 2)}, on a scale from 0 to 1, could be luck.`;
+      $('ns-info').innerHTML = `<b>How much is luck?</b> With ${s.T} days of data, luck alone could create ${s.noise < s.shared ? 'about ' + pc(s.noise / s.shared) + ' of the pattern you see here' : 'as much pattern as you see here'}.`;
       // strongest link that survives, and the strongest one that doesn't
       const all = [];
       for (let i = 1; i < NSEC; i++) for (let j = 0; j < i; j++) all.push([Math.abs(COR[i][j]), COR[i][j], i, j]);
       all.sort((a, b) => b[0] - a[0]);
       const lost = all.find(p => p[0] <= s.floor), name = p => `${SECT[AS[p[2]]]} with ${SECT[AS[p[3]]]} (${q1(p[1], 2)})`;
-      $('ns-edge').innerHTML = (s.clear ? `Strongest link: ${name(all[0])}.` : 'No link survives.') + (lost ? ` Strongest link lost in the noise: ${name(lost)}.` : '');
+      $('ns-edge').innerHTML = (s.clear ? `Strongest link: ${name(all[0])}.` : 'No link survives.') + (lost ? ` Strongest link that could still be luck: ${name(lost)}.` : '');
     },
     idea: 'John Wishart worked out in 1928 how a covariance matrix estimated from a sample scatters around the truth. In 1967 Vladimir Marchenko and Leonid Pastur found the law that the eigenvalues of pure noise follow, and in 1999 Laloux, Cizeau, Bouchaud and Potters showed that most eigenvalues of a measured stock correlation matrix sit inside that noise band. A 2026 preprint by James Rice applies the same mathematics to information itself. Mutual information estimated from a sample contains a predictable excess that depends on how many series and how many observations you have, and not on any real link between them. He calls it spurious information. In his test on industry returns, adding 24 columns of pure noise raised the naive estimate by almost half while the corrected one barely moved.',
     general: R`\hat I=-\tfrac12\log_2\det\hat R\qquad \mathbb{E}\big[\hat I\big]-I=\BR\frac{1}{2\ln 2}\sum_{i=1}^{N}\Big[\psi\!\big(\tfrac{n}{2}\big)-\psi\!\big(\tfrac{n-i+1}{2}\big)\Big]`,
@@ -244,9 +248,11 @@
   }
   Lab.add({
     id: 'dsr', group: 2, name: 'Deflated Sharpe Ratio',
-    ask: '<b>Try enough strategies and one will look brilliant by luck.</b> How good must a track record be before you can rule that out?',
+    q: 'Is This Person Skilled, Or Just Lucky?',
+    ask: 'If enough people flip coins, someone gets ten heads in a row. Test enough strategies and one will look brilliant by luck too.',
+    words: [['Sharpe ratio', 'A score for how much an investment earned for the bumps along the way. Higher is better. Above 1 is usually seen as good.'], ['Track record', 'How an investment did in the past.'], ['Versions tried', 'Every strategy that was tested, including the ones thrown away. More tries means more chances to get lucky.'], ['Deflated', 'Marked down to allow for all those tries.']],
     defaults: { sr: 1, years: 3, tries: 20 },
-    reading(c) { const r = record(c); return { n: pc(r.d.dsr), label: 'Deflated Sharpe Ratio', note: `Confidence that a Sharpe of ${q1(r.sr, 2)} over ${q1(r.years)} years, the best of ${r.tries} ${r.tries === 1 ? 'try' : 'tries'}, is skill.` }; },
+    reading(c) { const r = record(c); return { n: pc(r.d.dsr), label: 'Skill, Not Luck', note: `How sure you can be that a good ${+q1(r.years)}-year record is skill, when it was the best of ${r.tries} ${r.tries === 1 ? 'try' : 'tries'}.` }; },
     build(c) {
       const r = record(c);
       runFresh = true;
@@ -256,8 +262,8 @@
           <p id="ds-run" style="margin-top:10px"></p><button class="btn" id="ds-again" style="margin-top:10px">Run it again</button>
           <p class="note" style="margin-top:8px">Each thin line is a strategy with no skill at all, scaled to swing 10% a year. The straight line is a steady record with the Sharpe ratio you set.</p>
           ${Lab.chart('<svg class="pic" id="ds-pic" role="img" aria-label="Confidence in a track record as it gets longer"></svg><p class="note">The thick line counts every version tried. The thin line is what the record would earn if it were the only one. The dashed line is 95%.</p>')}</div>
-        <div>${sliderRow('ds-sr', 'Sharpe Ratio Of The Record', 'Return above cash, divided by its swings, per year', 0, 3, 0.05, r.sr)}
-          ${sliderRow('ds-years', 'Years Of Record', 'Monthly returns', 0.5, 20, 0.5, r.years)}
+        <div>${sliderRow('ds-sr', 'Sharpe Ratio Of The Record', 'Return above cash, divided by its swings. Higher is better.', 0, 3, 0.05, r.sr)}
+          ${sliderRow('ds-years', 'Years Of Record', 'How long it has been running', 0.5, 20, 0.5, r.years)}
           ${sliderRow('ds-tries', 'Versions Tried', 'Count the ones that were dropped too', 0, TRIES.length - 1, 1, r.at)}
           <p id="ds-side" style="margin-top:12px"></p></div></div>`;
     },
@@ -285,11 +291,11 @@
           G.L(A.X(r.years), A.Y(0), A.X(r.years), A.Y(d.dsr), K.plum, 2) + G.C(A.X(r.years), A.Y(d.dsr), 8, K.plum) +
           (A.X(r.years) > A.l + 70 ? G.T(A.X(r.years) - 12, A.Y(d.dsr) - 12, pc(d.dsr), 'end', 800) : G.T(A.X(r.years) + 14, A.Y(d.dsr) + 22, pc(d.dsr), 'start', 800));
       }
-      $('ds-find').innerHTML = `<b>${pc(d.dsr)} confidence that this record shows skill and not luck.</b> ` +
-        (r.tries > 1 ? `Judged on its own it would earn ${pc(d.psr)}, but it is the best of ${r.tries.toLocaleString('en-US')}.` : 'With only one version tried, nothing needs deflating.');
-      $('ds-side').innerHTML = (r.tries > 1 ? `Luck alone would hand the best of ${r.tries.toLocaleString('en-US')} worthless strategies a Sharpe ratio of about <b>${q1(d.luck, 2)}</b> over ${q1(r.years)} years. ` : '') +
-        `The record’s t-statistic is <b>${q1(d.t)}</b>. Harvey, Liu and Zhu argue a newly proposed factor should clear 3.0. ` +
-        (r.sr <= 0 ? '' : d.dsr >= 0.95 ? 'It already clears 95%.' : r.need ? `At this Sharpe ratio it would take <b>${q1(r.need)} years</b> of record to reach 95%.` : 'At this Sharpe ratio even 100 years would not reach 95%.');
+      $('ds-find').innerHTML = `<b>You can be ${pc(d.dsr)} sure this record is skill and not luck.</b> ` +
+        (r.tries > 1 ? `On its own it would look ${pc(d.psr)} sure, but it was the best of ${r.tries.toLocaleString('en-US')}.` : 'Only one version was tried, so nothing needs marking down.');
+      $('ds-side').innerHTML = (r.tries > 1 ? `Luck alone would hand the best of ${r.tries.toLocaleString('en-US')} worthless strategies a score of about <b>${q1(d.luck, 2)}</b> over ${q1(r.years)} years. ` : '') +
+        `` +
+        (r.sr <= 0 ? '' : d.dsr >= 0.95 ? 'This record is already past 95% sure.' : r.need ? `With this score, it would take <b>${q1(r.need)} years</b> of results to be 95% sure.` : 'With this score, even 100 years of results wouldn’t make you 95% sure.');
     },
     idea: 'William Sharpe’s ratio dates from 1966, but its sampling error was pinned down only in 2002, when Andrew Lo showed how wide the uncertainty around a measured Sharpe ratio is. Selection is the harder problem. A researcher who tries twenty variations and reports the best has not measured a Sharpe ratio. He has measured the largest of twenty noisy ones. In 2014 David Bailey and Marcos López de Prado worked out how large that maximum is expected to be when nothing works, and subtracted it. Harvey, Liu and Zhu made the same point about published research in 2016: with hundreds of factors already tested, they argued a new one should clear a t-statistic of 3.0 and not the usual 2.0.',
     general: R`\mathrm{DSR}=\Phi\!\left(\frac{(\widehat{SR}-SR_0)\sqrt{T-1}}{\sqrt{1+\tfrac12\widehat{SR}^{2}}}\right)\qquad SR_0=\sqrt{V}\,\Big[(1-\gamma)\,\Phi^{-1}\!\big(1-\tfrac1N\big)\BR+\gamma\,\Phi^{-1}\!\big(1-\tfrac{1}{Ne}\big)\Big]`,

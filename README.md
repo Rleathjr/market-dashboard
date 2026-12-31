@@ -13,6 +13,7 @@ A live view of US sectors and world markets, with a portfolio simulator and a la
 - **Lab:** nine tools, among them entropy pooling, Kelly sizing, hierarchical risk parity and the deflated Sharpe ratio.
 - **Base Rates**, inside the Lab: how long an edge lasts by industry, after Mauboussin.
 - **Learn:** one quant finance concept a day, with a picture, a formula beside a worked example, and step-by-step hints.
+- **Guides:** `guide.html` and `lab-guide.html` explain every screen and Lab tool for people with no finance background.
 
 ## How It Works
 

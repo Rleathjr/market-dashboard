@@ -4,7 +4,9 @@
 // The tools themselves register with Lab.add() from lab-beliefs.js, lab-sizing.js and lab-evidence.js.
 //
 // A tool is an object:
-//   id, group (0–2), name, ask (the question it answers, in plain words), defaults (its settings)
+//   id, group (0–2), name, defaults (its settings)
+//   q (the question it answers, as an everyday person would ask it), ask (what it does, in plain words)
+//   words (the terms on its screen, as [term, meaning])
 //   reading(c)  → { n, label, note }: one number and a sentence for the index and the Overview screen
 //   build(c)    → the HTML of its working area, drawn once when the tool opens
 //   wire(box)     attach listeners to that HTML (optional)
@@ -17,9 +19,9 @@
 const Lab = (() => {
   const S = App.state;
   const GROUPS = [
-    { name: 'Beliefs', note: 'Set your odds, then ask how wrong they could be.' },
-    { name: 'Sizing And Structure', note: 'How much to hold, and how the risk is spread.' },
-    { name: 'Evidence', note: 'What a forecast or a track record is worth.' }];
+    { name: 'Beliefs', note: 'Check what you expect, and what happens if you’re wrong.' },
+    { name: 'Sizing And Structure', note: 'How much to invest, and where.' },
+    { name: 'Evidence', note: 'Should you believe it?' }];
   const TOOLS = [], byId = {};
   const saved = store.json('lab', {});               // settings of every tool, kept in this browser
   S.lab = saved;
@@ -64,7 +66,11 @@ const Lab = (() => {
       open = tool; undo = null; status = '';
       Anim.reset('lab:');                            // the picture arrives with a movement each time a tool opens
       $('lt-name').textContent = tool.name;
-      $('lt-ask').innerHTML = tool.ask;
+      $('lt-q').textContent = tool.q;
+      $('lt-ask').textContent = tool.ask;
+      $('lt-guide').href = '/lab-guide#' + tool.id;
+      $('lt-words').innerHTML = tool.words.map(([w, m]) => `<dt>${w}</dt><dd>${m}</dd>`).join('');
+      $('lt-words').parentNode.open = false;
       $('lt-body').innerHTML = tool.build(ctx(tool));
       tool.wire?.($('lt-body'));
       $('lt-idea').innerHTML = tool.idea;
@@ -81,12 +87,12 @@ const Lab = (() => {
   // Base Rates is a screen of its own (baserates.js) that opens from here.
   function baseRates() {
     const id = SBR[S.base.sector] ? S.base.sector : 'XLK', b = SBR[id], k = b[1] ?? b[0];
-    return `<button data-go="base"><span class="n num">${Math.round(k * 100)}%</span><b>Base Rates</b><span class="note">How much of a company’s edge in ${SECT[id]} is usually left after ${b[1] == null ? 'one year' : id === 'XLF' ? 'four years' : 'five years'}. Look up any industry.</span></button>`;
+    return `<button data-go="base"><span class="n num">${Math.round(k * 100)}%</span><b>How Do Companies Like This Usually Turn Out?</b><span class="note"><em>Base Rates.</em> How much of a company’s lead in ${SECT[id]} is usually left after ${b[1] == null ? 'one year' : id === 'XLF' ? 'four years' : 'five years'}. Look up any industry.</span></button>`;
   }
   function index() {
     open = null;
     $('lab-groups').innerHTML = GROUPS.map((g, k) => `<div class="card att"><h2>${g.name}</h2><p class="note" style="margin:6px 0">${g.note}</p>` +
-      TOOLS.filter(t => t.group === k).map(t => { const r = reading(t.id); return `<button data-go="lab-${t.id}"><span class="n num">${r.n}</span><b>${t.name}</b><span class="note">${r.note}</span></button>`; }).join('') +
+      TOOLS.filter(t => t.group === k).map(t => { const r = reading(t.id); return `<button data-go="lab-${t.id}"><span class="n num">${r.n}</span><b>${t.q}</b><span class="note"><em>${t.name}.</em> ${r.note}</span></button>`; }).join('') +
       (k === GROUPS.length - 1 ? baseRates() : '') + '</div>').join('');
   }
   // Three readings for the Overview screen, as [label, number, chip, note, where it leads].

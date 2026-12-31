@@ -45,13 +45,19 @@
     return { defs, used, res, p: res.ok ? res.p : c.M.q };
   }
   let poolKey = '', poolPick = -1;                  // the tank picked out; −1 follows the biggest change
+  // the scenario whose odds move most
+  function biggest(p, q) { const i = p.map((x, k) => k).sort((a, b) => Math.abs(p[b] - q[b]) - Math.abs(p[a] - q[a]))[0]; return { i, was: q[i], now: p[i] }; }
   Lab.add({
     id: 'pool', group: 0, name: 'Entropy Pooling',
-    ask: '<b>You hold a view your scenarios don’t yet reflect.</b> Which odds should change, and by how little?',
+    q: 'I Think Something Will Happen. What Else Would Have To Be True?',
+    ask: 'Tell it one thing you expect. It adjusts the odds of everything else to match, changing as little as it can.',
+    words: [['Odds', 'How likely you think each kind of year is. You set them on the Portfolio screen.'], ['View', 'One thing you expect, such as “technology will gain 6%”.'], ['Scenario', 'One possible version of the future, such as a mild recession.']],
     defaults: { views: [{ k: 'ret:0', v: null }] },
     reading(c) {
       const { res, used } = pooled(c), moved = res.ok && res.bits > 5e-5;
-      return { n: res.ok ? q1(res.bits, 2) : '–', label: 'Entropy Pooling', note: !res.ok ? 'Your views can’t all hold at once.' : moved ? `Bits your ${used.length > 1 ? used.length + ' views move' : 'view moves'} the odds.` : 'Bits. State a view to see the odds shift.' };
+      if (!moved) return { n: '–', label: 'Your Views', note: res.ok ? 'Say what you expect to see which odds would change.' : 'Your views can’t all be true at once.' };
+      const { i, was, now } = biggest(res.p, c.M.q);
+      return { n: pc(now), label: 'Your Views', note: `The chance of ${SC[i].n} if ${used.length > 1 ? 'your views are' : 'your view is'} right. It was ${pc(was)}.` };
     },
     build() {
       poolKey = ''; poolPick = -1;
@@ -117,7 +123,7 @@
         e.min = d.min; e.max = d.max; e.step = d.step; e.disabled = !d.usable;
         setIf('pl-v' + n, d.v);
         $('pl-v' + n + 'v').textContent = d.usable ? d.fmt(d.v) : '–';
-        $('pl-p' + n).textContent = d.usable ? `Your odds now imply ${d.fmt(d.prior)}` : 'This doesn’t vary across your scenarios';
+        $('pl-p' + n).textContent = d.usable ? `Your odds now point to ${d.fmt(d.prior)}` : 'This doesn’t vary across your scenarios';
       });
       $('pl-add').disabled = c.s.views.length >= 3;
 
@@ -141,12 +147,12 @@
       $('pl-pick').innerHTML = `<b>${SC[sel].n}.</b> ${Math.abs(p[sel] - q[sel]) >= 0.0005 ? `${pc(q[sel])} likely before, ${pc(p[sel])} now` : pc(q[sel]) + ' likely'}. Your mix returns ${pp(M.m[sel])} in it.`;
 
       const before = MX.dot(q, M.m), after = MX.dot(p, M.m), moved = res.ok && res.bits > 5e-5;
-      const live = q.filter(x => x > 0).length;
+      const live = q.filter(x => x > 0).length, big = moved ? biggest(p, q) : null;
       $('pl-find').innerHTML = live < 2 ? '<b>Your odds allow only one scenario,</b> so there is nothing for a view to move.'
-        : !res.ok ? '<b>No set of odds fits all of these views at once.</b> Loosen one of them.'
+        : !res.ok ? '<b>These views can’t all be true at once.</b> Loosen one of them.'
         : defs.length && !used.length ? '<b>What this view is about comes out the same in every scenario you allow,</b> so it can’t move the odds. Pick something else.'
         : !moved ? `<b>Your odds already agree with ${used.length > 1 ? 'these views' : used.length ? 'this view' : 'you'}.</b> ${used.length ? 'Move a slider to say something different.' : 'Add a view to begin.'}`
-        : `<b>${used.length > 1 ? 'These views move' : 'This view moves'} your odds by ${q1(res.bits, 3)} bits, the least that will do.</b> Your mix’s average return goes from ${pp(before)} to ${pp(after)}.`;
+        : `<b>For ${used.length > 1 ? 'these views' : 'this view'} to be right, ${SC[big.i].n} has to become ${big.now > big.was ? 'more' : 'less'} likely: ${pc(big.was)} → ${pc(big.now)}.</b> Your mix’s average return would go from ${pp(before)} to ${pp(after)}.`;
       $('pl-use').disabled = !moved;
     },
     idea: 'Fischer Black and Robert Litterman showed in 1992 how to blend an investor’s views with a neutral starting point, but only for bell-curve returns. In 2008 Attilio Meucci removed that limit with an idea from information theory. Of all the odds that satisfy your views, pick the ones closest to where you started, with distance measured by the relative entropy of Kullback and Leibler. Solomon Kullback had proposed that rule in 1959 for updating beliefs under new constraints. The answer always has the same shape: every scenario’s odds are multiplied by an exponential in the quantity your view is about.',
@@ -177,25 +183,26 @@
   // =====================================================================================================
   // Robust Worst Case
   // =====================================================================================================
+  // How far off a set of odds is, in everyday words.
+  const doubt = bits => bits < 0.005 ? 'spot on' : bits <= 0.04 ? 'very slightly off' : bits <= 0.15 ? 'a little off' : bits <= 0.4 ? 'well off' : 'far off';
+  const cap = t => t[0].toUpperCase() + t.slice(1);
   // A coin you believe is fair but which lands heads this often is `bits` away from your belief.
   const coin = bits => MX.bisect(p => 1 - h2(p) - bits, 0.5, 0.99999, 50);
   function robust(c, weights) {
     const M = c.M, bits = MX.clamp(+c.s.bits || 0, 0, 1), mix = weights ? Engine.mixOn(M, weights).m : M.m;
-    const cash = M.R.map(r => r[CASH]), excess = mix.map((m, i) => m - cash[i]), mean = MX.dot(M.q, mix);
+    const mean = MX.dot(M.q, mix);
     const worst = Engine.tilt(M.q, mix, bits, -1), best = Engine.tilt(M.q, mix, bits, 1);
-    // the distance at which the mix stops beating cash on average
-    const lead = MX.dot(M.q, excess), floor = Math.min(...excess.filter((_, i) => M.q[i] > 0));
-    let even = null;
-    if (lead > 0 && floor < 0) { const cap = Engine.tilt(M.q, excess, 99, -1).bits; even = MX.bisect(b => -Engine.tilt(M.q, excess, b, -1).value, 0, cap, 40); }
-    return { bits, mix, mean, worst, best, lead, floor, even };
+    return { bits, mix, mean, worst, best };
   }
   Lab.add({
     id: 'robust', group: 0, name: 'Robust Worst Case',
-    ask: '<b>Your odds are a best guess.</b> How bad does the average get if the truth is a little different?',
+    q: 'What If I’m Wrong?',
+    ask: 'Your odds are a best guess. This shows how low your average result could go if they’re a bit off.',
+    words: [['Odds', 'How likely you think each kind of year is. You set them on the Portfolio screen.'], ['Mix', 'How your money is split among stocks, bonds, gold and cash.'], ['Average return', 'What you’d earn in a typical year if you could live through every possible future and take the average.']],
     defaults: { bits: 0.1 },
     reading(c) {
       const r = robust(c);
-      return { n: pp(r.worst.value), label: 'Worst-Case Average Return', note: `If your odds are off by ${q1(r.bits, 2)} bits. You expect ${pp(r.mean)}.` };
+      return { n: pp(r.worst.value), label: 'Worst-Case Average Return', note: `Your average return if your odds are ${doubt(r.bits)}. You expect ${pp(r.mean)}.` };
     },
     build(c) {
       return `<p class="find" id="rb-find"></p><div class="half">
@@ -208,8 +215,8 @@
     wire() { Lab.slide('rb-bits', 'robust', 'bits'); },
     draw(c) {
       const r = robust(c), M = c.M, q = M.q;
-      $('rb-bitsv').textContent = q1(r.bits, 2) + ' bits';
-      $('rb-coin').textContent = r.bits > 0 ? `Like calling a coin fair when it lands heads ${pc(coin(r.bits))} of the time` : 'No doubt at all';
+      $('rb-bitsv').textContent = cap(doubt(r.bits));
+      $('rb-coin').textContent = r.bits > 0 ? `As wrong as calling a coin fair when it lands heads ${pc(coin(r.bits))} of the time` : 'No doubt at all';
       // the dial: its ends are the best and worst averages at the largest doubt the slider allows
       const cashAvg = MX.dot(q, M.R.map(x => x[CASH])) * 100, ends = [Engine.tilt(q, r.mix, 1, -1).value * 100, Engine.tilt(q, r.mix, 1, 1).value * 100, cashAvg];
       const dLo = Math.floor(Math.min(...ends) / 2) * 2, dHi = Math.max(dLo + 2, Math.ceil(Math.max(...ends) / 2) * 2);
@@ -218,7 +225,7 @@
       if (size) {
         const [W, H] = size, bs = range(0, 1, 40), lo = bs.map(b => Engine.tilt(q, r.mix, b, -1).value * 100), hi = bs.map(b => Engine.tilt(q, r.mix, b, 1).value * 100);
         const cash = MX.dot(q, M.R.map(x => x[CASH])) * 100, y0 = Math.floor(Math.min(...lo, cash) - 1), y1 = Math.ceil(Math.max(...hi) + 1);
-        const A = axes(W, H, 0, 1, y0, y1, 'Bits your odds are off by', 'Average return of your mix', { l: 44, tx: [[0, '0'], [0.5, '0.5'], [1, '1']] });
+        const A = axes(W, H, 0, 1, y0, y1, 'How far off your odds are', 'Average return of your mix', { l: 44, tx: [[0, 'Spot On', 'start'], [1, 'Far Off', 'end']] });
         const step = [1, 2, 5, 10, 20].find(s => (y1 - y0) / s <= 6) || 25, lines = [];
         for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) lines.push(v);
         const X = A.X(r.bits), Yw = A.Y(r.worst.value * 100);
@@ -230,17 +237,15 @@
           (X < W * 0.6 ? G.T(X + 12, Yw - 12, pp(r.worst.value), 'start', 800) : G.T(X - 12, Yw - 12, pp(r.worst.value), 'end', 800));
       }
       $('rb-cap').textContent = 'The thick line is the worst average any nearby set of odds can produce, and the thin line is the best. The band between them is how much the answer depends on your odds being right.';
-      const even = r.even == null ? '' : q1(r.even, Math.abs(r.even - r.bits) < 0.015 ? 3 : 2);   // an extra digit when the two are close
       const isCash = Math.max(...r.mix.map((m, i) => Math.abs(m - M.R[i][CASH]))) < 1e-9;
-      const ahead = isCash ? '' : r.lead <= 0 ? 'On average it trails cash even at your own odds.'
-        : r.even == null ? 'No error in the odds can make it trail cash on average.'
-        : r.bits >= r.even ? `That is behind cash, which it stops beating once the error passes ${even} bits.` : `It stays ahead of cash until the error reaches ${even} bits.`;
-      $('rb-find').innerHTML = `<b>If your odds are off by ${q1(r.bits, 2)} bits, your mix’s average return could be as low as ${pp(r.worst.value)}.</b> You expect ${pp(r.mean)}. ${ahead}`;
+      const ahead = isCash ? '' : Math.abs(r.worst.value * 100 - cashAvg) < 0.1 ? `That’s about what plain cash would earn.` : r.worst.value > cashAvg / 100 ? `That would still beat plain cash, at ${pp(cashAvg / 100)}.` : `Plain cash would do better, at ${pp(cashAvg / 100)}.`;
+      $('rb-find').innerHTML = r.bits < 0.005 ? `<b>If your odds are spot on, your mix averages ${pp(r.mean)} a year.</b> Move the slider to see what happens if they aren’t.`
+        : `<b>If your odds are ${doubt(r.bits)}, your mix’s average return could be as low as ${pp(r.worst.value)} a year.</b> You expect ${pp(r.mean)}. On ${usd(c.P.amt)}, that’s ${usd(r.worst.value * c.P.amt)} instead of ${usd(r.mean * c.P.amt)}. ${ahead}`;
       const gain = SC.map((s, i) => ({ s, i, d: r.worst.p[i] - q[i] })).sort((a, b) => b.d - a.d).slice(0, 2).filter(x => x.d > 0.001);
-      $('rb-lean').innerHTML = gain.length ? `The worst case leans on ${gain.map(x => `<b>${x.s.n}</b> (${pc(q[x.i])} → ${pc(r.worst.p[x.i])})`).join(' and ')}.` : '';
+      $('rb-lean').innerHTML = gain.length ? `The futures that do the damage: ${gain.map(x => `<b>${x.s.n}</b> (${pc(q[x.i])} → ${pc(r.worst.p[x.i])})`).join(' and ')}.` : '';
       const rows = [['Your Mix', r]].concat(Object.keys(PRE).filter(k => k !== c.P.preset).map(k => [PRENAME[k], robust(c, PRE[k])])).sort((a, b) => b[1].worst.value - a[1].worst.value);
       $('rb-tab').innerHTML = '<table class="num"><tr><th>Mix</th><th>Worst Case</th><th>Expected</th></tr>' + rows.map(([name, x]) => `<tr><td>${name}</td><td>${pp(x.worst.value)}</td><td>${pp(x.mean)}</td></tr>`).join('') +
-        `</table><p class="note" style="margin-top:8px">Sorted by the worst case at ${q1(r.bits, 2)} bits. Choosing the top row is the max-min rule of Gilboa and Schmeidler.</p>`;
+        `</table><p class="note" style="margin-top:8px">Sorted by worst case, with your odds ${doubt(r.bits)}. The top row holds up best if you’re wrong.</p>`;
     },
     idea: 'In 1989 Itzhak Gilboa and David Schmeidler gave a rule for deciding when you don’t trust any single set of odds: judge each choice by its worst case over all the odds you find plausible. Lars Peter Hansen and Thomas Sargent made that workable in 2001 by borrowing from control engineering. Plausible odds are those within a set distance, in relative entropy, of your best guess. The worst case inside that ball is again an exponential tilt, this time toward the scenarios that hurt. A 2026 paper in the Journal of Finance by Balter, Maenhout and Xing separates two fears this tool blends, not knowing which model is right and suspecting that every model is wrong, and finds they change portfolios in different ways.',
     general: R`\min_{p\,:\,D(p\,\|\,q)\le\eta}\ \sum_i p_i r_i\qquad\Rightarrow\ \ p^{*}_i\propto q_i\,e^{-\theta r_i}`,
@@ -279,7 +284,9 @@
   }
   Lab.add({
     id: 'feel', group: 0, name: 'Probability Weighting',
-    ask: '<b>A sound mix is no use if you can’t bear to hold it.</b> How does this range of outcomes feel to a typical mind?',
+    q: 'Could I Actually Live With This?',
+    ask: 'Most people feel a loss about twice as strongly as an equal gain, and dread rare disasters more than the odds justify. This shows how your mix would feel to them.',
+    words: [['Mix', 'How your money is split among stocks, bonds, gold and cash.'], ['Sure thing', 'A guaranteed amount that would feel just as good as taking your chances with this mix.'], ['Loom', 'To feel bigger or likelier than it really is.']],
     defaults: { g: 0.61, lam: 2.25 },
     reading(c) {
       const f = felt(c);
