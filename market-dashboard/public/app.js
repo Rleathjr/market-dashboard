@@ -70,7 +70,7 @@ const App = (() => {
     for (const id in v.lv || {}) {
       if (!SC.some(s => s.id === id)) continue;
       const l = {};
-      for (const k in v.lv[id]) if (LEV[k] && num(v.lv[id][k])) l[k] = MX.clamp(v.lv[id][k], LEV[k].min, LEV[k].max);
+      for (const k in v.lv[id]) if (LEV[k] && num(v.lv[id][k])) l[k] = Links.hold(SC.findIndex(s => s.id === id), k, v.lv[id][k]);
       lv[id] = l;
     }
     const P = {

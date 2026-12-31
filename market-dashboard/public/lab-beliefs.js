@@ -94,11 +94,10 @@
           const { res } = pooled(c);
           if (!res.ok) return;
           c.apply('Done. The Portfolio screen now uses these odds.', P => {
-            Engine.FAM.forEach((ks, f) => {
-              const total = MX.sum(ks.map(i => res.p[i]));
-              P.p[f] = total * 100;
-              if (total > 1e-9) ks.forEach(i => { P.sh[i] = res.p[i] / total * 100; });
-            });
+            // the events tied to these scenarios follow (links.js)
+            const p = Engine.FAM.map(ks => 100 * MX.sum(ks.map(i => res.p[i]))), sh = [...P.sh];
+            Engine.FAM.forEach((ks, f) => { if (p[f] > 1e-7) ks.forEach(i => { sh[i] = res.p[i] * 1e4 / p[f]; }); });
+            Links.set.odds(P, { ...P }, p, sh);
           });
         }
       });

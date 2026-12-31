@@ -109,14 +109,16 @@
     panelKey = key;
     const lever = k => {
       const L = LEV[k];
-      return `<div class="lv"><label for="l_${k}"><b>${L.n}</b><span class="note">${L.d}</span></label><span class="lvv"><b class="num" id="lv_${k}"></b><span class="note">Effect <b class="num" id="le_${k}"></b></span></span>` +
-        `<input type="range" id="l_${k}" data-l="${k}" min="${L.min}" max="${L.max}" step="${L.step}" value="${l[k]}"></div>`;
+      const lim = Links.limit(i, k);
+      return `<div class="lv"><label for="l_${k}"><b>${L.n}</b><span class="note" id="ld_${k}">${L.d}</span></label><span class="lvv"><b class="num" id="lv_${k}"></b><span class="note">Effect <b class="num" id="le_${k}"></b></span></span>` +
+        `<input type="range" id="l_${k}" data-l="${k}" min="${lim.lo}" max="${lim.hi}" step="${L.step}" value="${l[k]}"></div>`;
     };
     $('panel').innerHTML = `<div class="tabs">${kidsOf(f).map(k => `<button data-sc="${k}" aria-pressed="${k === i}">${SC[k].n}</button>`).join('')}</div>
       <p>${SC[i].d}. <b>Your mix: <span class="num" id="pm"></span></b></p>
       ${sliderRow('fo', 'Odds Of ' + REG[f].n, 'Other kinds of year adjust to total 100%', 0, 100, 1, 0)}
       <div class="lv"><label for="so"><b>Share That Is ${SC[i].n}</b><span class="note" id="sot"></span></label><b class="num" id="sov"></b><input type="range" id="so" min="0" max="100"></div>
-      <h3 style="margin-top:20px">Levers Inside ${SC[i].n}</h3>${Object.keys(l).map(lever).join('')}
+      <p class="note" id="pn" role="status" style="margin-top:6px"></p>
+      <h3 style="margin-top:20px">Levers Inside ${SC[i].n}</h3><label class="row" style="min-height:44px"><input type="checkbox" id="lk" style="width:20px;height:20px;accent-color:var(--red)"><span>Let levers push on each other</span></label><p class="note">For example, higher inflation pushes the Fed rate up, and that slows growth.</p>${Object.keys(l).map(lever).join('')}
       <div class="row" style="margin-top:12px"><select id="addl" aria-label="Add a lever"><option value="">Add a lever</option>${Object.keys(LEV).filter(k => !(k in l)).map(k => `<option value="${k}">${LEV[k].n}</option>`).join('')}</select>
       <button class="btn" id="rsc">Reset this scenario</button></div>`;
   }
@@ -135,7 +137,10 @@
     $('fov').textContent = Math.round(P.p[f]) + '%';
     $('sov').textContent = none ? '–' : Math.round(share * 100) + '%';
     $('sot').textContent = `${Math.round(P.p[f])}% × ${none ? 0 : Math.round(share * 100)}% = ${(M.q[i] * 100).toFixed(0)}% overall`;
+    $('pn').innerHTML = Links.note('panel'); $('lk').checked = Links.linked();
     for (const k in l) {
+      const lim = Links.limit(i, k), end = l[k] <= lim.lo + 1e-9 || l[k] >= lim.hi - 1e-9;
+      $('ld_' + k).textContent = end && lim.why ? `This stops here because ${lim.why}.` : LEV[k].d;
       $('lv_' + k).textContent = leverText(k, l[k]);
       $('le_' + k).textContent = pct(MX.dot(M.w, LEV[k].b) * l[k] / LEV[k].unit, 1);
       setIf('l_' + k, l[k]);
@@ -156,19 +161,12 @@
     if (ranked.some(([, a], k) => box.children[k] !== rows[a])) ranked.forEach(([, a]) => box.append(rows[a]));
     settle();
   }
+  // links.js works out what each change does to everything tied to it.
   function onPanelInput(e) {
-    const P = S.P, x = +e.target.value, id = e.target.id, i = S.scen, f = SC[i].f;
-    if (id === 'fo') {                               // the other kinds of year keep their proportions
-      const rest = 100 - P.p[f], left = 100 - x;
-      P.p = P.p.map((y, j) => j === f ? x : rest > 0.01 ? y * left / rest : left / 3);
-    } else if (id === 'so') {                        // the other scenarios of this kind keep theirs
-      const ks = kidsOf(f), total = ks.reduce((a, k) => a + P.sh[k], 0) || 1;
-      ks.forEach(k => { P.sh[k] = P.sh[k] / total * 100; });
-      const rest = 100 - P.sh[i];
-      ks.forEach(k => { P.sh[k] = k === i ? x : rest > 0.01 ? P.sh[k] * (100 - x) / rest : (100 - x) / 2; });
-    } else if (e.target.dataset.l) P.lv[SC[i].id] = { ...leversOf(i), [e.target.dataset.l]: x };
-    else return;
-    App.changed();
+    const x = +e.target.value, id = e.target.id, i = S.scen, f = SC[i].f, k = e.target.dataset.l;
+    if (id === 'fo') Links.move('panel', 'fo' + f, 'year' + f, (P, from) => Links.set.year(P, from, f, x));
+    else if (id === 'so') Links.move('panel', 'so' + i, '', (P, from) => Links.set.share(P, from, i, x));
+    else if (k) Links.move('panel', 'l' + i + k, '', (P, from) => { P.lv[SC[i].id] = Links.lever(i, from.lv[SC[i].id] || SC[i].l, k, x); });
   }
 
   // ---------- sudden events ----------
@@ -178,9 +176,10 @@
     EV.forEach((_, j) => { $('ev' + j).lastChild.textContent = Math.round(P.e[j]) + '%'; $('ev' + j).setAttribute('aria-pressed', j === i); });
     if (eventShown !== i) {
       eventShown = i;
-      $('evs').innerHTML = sliderRow('eo', e.n, e.src ? 'Starting odds: ' + link(e.src[1], e.src[0]) : 'Starting odds are a guess', 1, 99, 1, P.e[i]) + '<p class="note" id="eot"></p>';
-      $('eo').oninput = ev => { S.P.e[S.event] = +ev.target.value; App.changed(); };
+      $('evs').innerHTML = sliderRow('eo', e.n, e.src ? 'Starting odds: ' + link(e.src[1], e.src[0]) : 'Starting odds are a guess', 1, 99, 1, P.e[i]) + '<p class="note" id="eot"></p><p class="note" id="evn" role="status" style="margin-top:8px"></p>';
+      $('eo').oninput = ev => { const j = S.event, x = +ev.target.value; Links.move('events', 'eo' + j, 'event' + j, (P, from) => Links.set.event(P, from, j, x)); };
     }
+    $('evn').innerHTML = Links.note('events');
     setIf('eo', P.e[i]);
     $('eov').textContent = Math.round(P.e[i]) + '%';
     $('eot').textContent = `If it happens, your mix moves about ${pct(hit[i], 1)}, or ${usd(hit[i] / 100 * P.amt)}. It would carry ${(-Math.log2(P.e[i] / 100)).toFixed(1)} bits of surprise.`;
@@ -227,6 +226,9 @@
     `The premium starts at 3.5 points, and it is a judgment call. US stocks beat Treasury bills by about 6.6 points a year from 1928 to 2024 (${link('https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histretSP.html', 'Damodaran’s data')}, as summarized by ${link('https://awealthofcommonsense.com/2025/01/historical-returns-for-stocks-bonds-cash-real-estate-and-gold/', 'A Wealth of Common Sense')}). Prices at the start of 2026 implied 4.23 points over Treasury bonds by ${link('https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/histimpl.html', 'Damodaran’s estimate')}.`,
     'A scenario’s return is the long-run return plus the sum of its levers, less the levers’ average pull at the starting odds. So at the starting odds, the average over all scenarios equals the long-run return.',
     'Each lever moves every holding by a fixed amount per step, shown in the last table. These sensitivities are illustrative guesses, and real effects are not this straight.',
+    'Levers push on each other in the usual textbook directions, going round until they settle. For example, dearer oil lifts inflation and slows growth, and slower growth then pulls oil back a little. The strengths are guesses. Only the levers a scenario already has are moved.',
+    'Some levers stop early so that a scenario stays true to its name. A recession can’t have rising growth, for one.',
+    'Odds are kept consistent. The kinds of year always share 100%. Each sudden event is tied to the scenarios it fits, so raising the odds of one raises the other (Richard Jeffrey’s rule, 1965). How strong each tie is, is a guess. The simulation still draws events and years separately, so it doesn’t bunch an event into the year it fits best.',
     'A scenario is drawn for each year from your odds, with no memory of the last one.',
     'In stagflation, recession and high-fear scenarios, prices swing more and stock correlations move toward 1.',
     'One month in ten is more than twice as volatile, which gives fat tails.',
@@ -270,13 +272,12 @@
         if (ev) { S.event = +ev.dataset.ev; App.touch(); }
         if (e.target.id === 'rsc') {
           const i = S.scen;
-          delete S.P.lv[SC[i].id];
-          kidsOf(SC[i].f).forEach(k => { S.P.sh[k] = SC[k].sh; });
-          panelKey = ''; App.changed();
+          panelKey = '';
+          Links.move('panel', 'rsc' + i, '', (P, from) => { delete P.lv[SC[i].id]; Links.set.odds(P, from, [...from.p], from.sh.map((x, k) => SC[k].f === SC[i].f ? SC[k].sh : x)); });
         }
       });
       $('panel').addEventListener('input', onPanelInput);
-      $('panel').addEventListener('change', e => { if (e.target.id === 'addl' && e.target.value) { S.P.lv[SC[S.scen].id] = { ...leversOf(S.scen), [e.target.value]: 0 }; App.changed(); } });
+      $('panel').addEventListener('change', e => { if (e.target.id === 'lk') Links.link(e.target.checked); if (e.target.id === 'addl' && e.target.value) { S.P.lv[SC[S.scen].id] = { ...leversOf(S.scen), [e.target.value]: Links.hold(S.scen, e.target.value, 0) }; App.changed(); } });
       AS.forEach((_, i) => { $('w' + i).oninput = e => { S.P.w[i] = MX.clamp(+e.target.value || 0, 0, 100); S.P.preset = 'cus'; App.changed(); }; });
       $('amt').oninput = readAmount;
       $('amt').onfocus = e => e.target.select();
