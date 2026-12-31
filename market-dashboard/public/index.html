@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sector Market Dashboard</title>
+<meta name="description" content="Live US sector performance, the world economy, a portfolio simulator with weighted scenarios, and a lab of research tools from probability and information theory.">
+<meta property="og:title" content="Sector Market Dashboard">
+<meta property="og:description" content="Live sector performance, portfolio scenarios and research tools from probability and information theory.">
+<meta name="theme-color" content="#d81e15">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/inter/inter.css">
+<link rel="stylesheet" href="/vendor/katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;--red:light-dark(#d81e15,#c41b13);--bg:light-dark(#fff,#111);--card:light-dark(#fff,#111);--ink:light-dark(#111,#f4f4f2);--soft:light-dark(#5a5a5a,#a9a9a7);--line:light-dark(#d4d4d2,#3a3a3a);--up:light-dark(#7da5f2,#2a56b8);--dn:light-dark(#f48b80,#ad362c);--mid:light-dark(#ececea,#262626);--deep:light-dark(#1746b8,#8fb2ff);--sun:light-dark(#ffcf1a,#a07c00);--plum:light-dark(#111,#fff);--onplum:light-dark(#fff,#111)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0}h2{font-size:clamp(25px,3vw,32px);line-height:1.08;font-weight:700;letter-spacing:-.035em}h3{font-size:17px;line-height:1.3;font-weight:700;letter-spacing:-.01em}b{font-weight:700}
+a{color:var(--plum);text-underline-offset:3px}button,select,input{font:inherit;color:inherit}button,summary{cursor:pointer}
+.btn,select{min-height:44px;border-color:var(--ink)!important;border:1px solid var(--line);background:var(--card);padding:8px 18px;font-weight:700}
+.btn:hover,select:hover{border-color:var(--plum)}.btn.main{background:var(--plum);color:var(--onplum);border-color:var(--plum)}.btn:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:3px solid var(--plum);outline-offset:2px}
+.wrap{max-width:1160px;margin:auto;padding-inline:max(16px,3vw)}.card{border-top:3px solid var(--ink);padding-top:16px}
+.note{font-size:14px;color:var(--soft)}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.between{justify-content:space-between}
+.num{font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}[hidden]{display:none!important}
+.view{padding-block:32px 48px;display:grid;gap:clamp(36px,4vw,52px)}.lead{font-size:clamp(20px,2.5vw,28px);line-height:1.28;letter-spacing:-.02em;max-width:44ch}.lead b{font-weight:700}
+summary{min-height:48px;display:flex;align-items:center;gap:10px;list-style:none}summary::-webkit-details-marker{display:none}
+.more>summary{font-weight:800}.more>summary::after{content:"";width:9px;height:9px;border:solid var(--plum);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:-5px 4px 0 auto}.more[open]>summary::after{transform:rotate(225deg);margin-top:5px}
+/* Motion. A screen's blocks rise into place when it opens (app.js adds .arrive for a moment), bars grow from their
+   start, and things that change size or color do so over a third of a second. Pictures that move frame by frame
+   are driven from anim.js. All of it is switched off by the rule that follows. */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}@keyframes grow{from{transform:scaleX(0)}}@keyframes flow{to{stroke-dashoffset:-28}}
+.arrive>*{animation:rise .45s cubic-bezier(.2,.8,.2,1) backwards}.arrive>:nth-child(2){animation-delay:.07s}.arrive>:nth-child(3){animation-delay:.14s}.arrive>:nth-child(n+4){animation-delay:.21s}
+.arrive .dvb i,.arrive .trk i,.arrive .mini i{animation:grow .7s .15s cubic-bezier(.2,.8,.2,1) backwards;transform-origin:left}
+.flow{animation:flow 1.1s linear infinite}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Some phones draw all text larger than a page asks for (a text-size setting). Running text is free to grow with it.
+   The compact parts named below have fixed geometry, where larger text would collide or spill, so they keep their
+   designed size. Most phones honor this opt-out. Where one doesn't, --ts holds the enlargement still left (measured
+   in app.js), and each of these parts divides its type sizes by it: look for /var(--ts,1) in their rules. */
+nav,.kp,.att .n,.dv,#fam,#mosaic,.seg,.twin,.tile,#macro .it b,.three{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+</style></head><body>
+
+<style>
+header{background:var(--red);color:#fff;position:relative;overflow:hidden;padding:18px max(16px,3vw)}
+.brand{font-size:20px;line-height:1.05;font-weight:800;letter-spacing:-.035em}.act{display:grid;gap:10px;justify-items:start}.act .btn{background:#fff;color:#111;border-color:#fff!important}.status{font-weight:600;font-size:15px;line-height:1.35}#msg{font-size:15px;line-height:1.35}#msg:empty,#upd:empty{display:none}
+#scene{position:absolute;right:0;bottom:0}header :focus-visible{outline-color:#fff}
+nav a{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:600}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;flex:none}
+h1{font-size:clamp(44px,6vw,76px);line-height:.95;font-weight:800;letter-spacing:-.055em;margin:28px 0 0 -.04em}
+.ns{display:none}
+@media(min-width:1000px){.mbr{display:none}body{display:grid;grid-template-columns:232px minmax(0,1fr)}header{position:sticky;top:0;height:100vh;padding:28px 0 0;display:flex;flex-direction:column;gap:36px}.brand{font-size:26px;padding-inline:24px}nav{display:grid}nav a{color:#fff;min-height:48px;padding-inline:24px}nav a[aria-current]{background:#fff;color:#111}nav a:not([aria-current]):hover{text-decoration:underline;text-underline-offset:5px}.act{padding-inline:24px;order:3;position:relative}#scene{width:232px;height:auto}main.wrap{width:100%;margin:0 auto}}
+@media(max-width:999px){header{display:grid;gap:14px;min-height:148px}.act{max-width:56%}#scene{height:112px;width:182px}main{padding-bottom:92px!important}
+/* The tab bar. Each tab is as wide as its label plus 4px either side and never shrinks, so labels can't touch.
+   Spare room is shared out evenly. If seven tabs ever need more than the screen has, the bar scrolls sideways.
+   Icons sit on one line and labels start on one line, so the two-line label doesn't push its icon up. */
+.nl{display:none}.ns{display:inline}
+nav{position:fixed;z-index:9;inset:auto 0 0 0;background:var(--bg);border-top:2px solid var(--ink);display:flex;padding-bottom:env(safe-area-inset-bottom);overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav a{flex:1 0 auto;min-width:44px;padding:7px 4px 5px;color:var(--ink);flex-direction:column;justify-content:flex-start;gap:3px;min-height:62px;font-size:calc(13px/var(--ts,1));line-height:1.1;text-align:center;white-space:nowrap;letter-spacing:-.025em;border-top:5px solid transparent}nav a[aria-current]{color:light-dark(#d81e15,#ff6a60);border-color:currentColor;font-weight:700}}
+</style>
+<header><svg id="scene" viewBox="0 0 520 320" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><path d="M520 320H120v-64h80v-64h80v-64h80V64h80V0h80z" fill="#fff"/><circle cx="200" cy="112" r="80" fill="#111"/></svg>
+<p class="brand">Sector Market Dashboard</p>
+<nav aria-label="Sections"><a href="#overview"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-6v-6h-4v6H4z"/></svg><span class="nl">Overview</span><span class="ns">Home</span></a><a href="#markets"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Sectors</a><a href="#economy"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg>Economy</a><a href="#portfolio"><svg viewBox="0 0 24 24"><path d="M12 20v-8M12 13c0-5-3-7-8-7 0 5 3 7 8 7zM12 11c0-4 3-6 8-6 0 5-3 7-8 7"/></svg>Portfolio</a><a href="#lab"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 15h9"/></svg>Lab</a><a href="#base"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 20v-6M12 20V5M17 20v-9"/></svg><span>Base<br class="mbr"> Rates</span></a><a href="#topic"><svg viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14"/></svg>Learn</a></nav>
+<div class="act"><p class="status" id="asof"></p><button class="btn" id="refresh">Update prices</button><p id="msg" role="status"></p></div>
+</header>
+<main class="wrap" id="mainw"><h1 id="hello">Overview</h1>
+
+<style>
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,36px)}.kp button{border:0;border-top:3px solid var(--ink);background:none;text-align:left;padding:12px 0 22px;display:grid;gap:4px;align-content:start}.kp{font-size:calc(16px/var(--ts,1))}.kp .note{font-size:.875em}.kp .tag{font-size:.8125em}.kp b{font-size:calc(clamp(34px,4.6vw,58px)/var(--ts,1));line-height:1;letter-spacing:-.055em;font-weight:800}.kp .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-weight:700}
+#sig{margin-top:16px}#sig button{border-top-width:1px;padding-bottom:6px}
+.tag{font-size:13px;font-weight:700;padding:1px 7px;background:var(--mid);white-space:nowrap}.tag.w{background:var(--sun)}.tag.b{background:var(--dn)}.tag.g{background:var(--up)}
+.ov{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(32px,4vw,52px);align-items:start}
+.att button,.hd button{display:grid;width:100%;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 0;align-items:center}.att button{grid-template-columns:104px minmax(0,1fr)}.att .n{grid-row:1/3;font-size:calc(30px/var(--ts,1));line-height:1;font-weight:800;letter-spacing:-.05em}.att button:hover b,.hd button:hover b{text-decoration:underline;text-underline-offset:4px}.att .note,.hd .note{grid-column:2}.hd .note{grid-column:1/-1}
+.dt{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+@media(max-width:860px){.ov{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}#sig{grid-template-columns:minmax(0,1fr)}.att button{grid-template-columns:86px minmax(0,1fr)}.att .n{font-size:calc(25px/var(--ts,1))}}
+</style>
+<section class="view" id="v-overview"><p class="lead" id="bottom"></p><div id="kpis" class="kp num"></div>
+<div class="ov"><div class="card att"><h2>Needs Attention</h2><div id="att" style="margin-top:6px"></div></div><div class="card"><h2>Leaders And Laggards</h2><div id="lead" style="margin-top:14px"></div><button class="btn" data-go="markets" style="margin-top:14px">See all sectors</button></div></div>
+<div class="card"><div class="row between"><h2>Research Signals</h2><button class="btn" data-go="lab">Open the Lab</button></div><div id="sig" class="kp num"></div></div>
+<div class="ov"><div class="card hd"><h2>In The News</h2><div id="heads" class="news" style="margin-top:6px"></div></div><div class="card"><h2>Key Dates</h2><div id="dates" style="margin-top:6px"></div></div></div>
+<details class="more card"><summary>How These Signals Work</summary><p class="note" style="max-width:70ch">High and Low compare a reading with the rough normal range shown on the Economy screen. The S&amp;P 500 tag follows its past month. Portfolio figures come from your current mix and odds on the Portfolio screen, so they change when you do. Research Signals are three readings from the Lab, where each one is explained.</p></details></section>
+
+
+<style>
+.mk{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,3vw,40px);align-items:start}
+#heat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin-top:16px}
+.tile{font-size:calc(16px/var(--ts,1));border:0;text-align:left;padding:14px;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;transition:background-color .4s}.tile:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.tile b{white-space:nowrap;font-size:calc(clamp(20px,2vw,25px)/var(--ts,1));line-height:1;letter-spacing:-.04em}.tile span{font-size:.9375em;line-height:1.2;font-weight:700}.tile small{font-size:.8125em}
+.tile[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--ink)}
+.key{display:flex;gap:10px;align-items:center;margin-top:18px;font-size:14px;color:var(--soft)}.key i{flex:1;max-width:180px;height:10px;background:linear-gradient(90deg,var(--dn),var(--mid),var(--up))}
+.news{display:grid;gap:16px;scroll-margin-top:12px}.news ul{list-style:none;padding:0;display:grid;gap:16px}.news li b{display:block;line-height:1.35}
+.brl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:1px solid var(--line);padding:10px 14px;background:none;font-size:15px;line-height:1.35}.mini{height:12px;background:var(--mid);overflow:hidden}.mini i{display:block;height:100%;background:var(--up)}.watch{border-top:1px solid var(--ink);padding-top:10px}#back{display:none}
+@media(max-width:860px){.mk{grid-template-columns:minmax(0,1fr)}#back{display:inline-block}}@media(max-width:640px){#heat{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:92px}}
+</style>
+<section class="view" id="v-markets" hidden><p class="lead" id="sum"></p><div class="mk"><div class="card" id="heatCard">
+<div class="row between" style="flex-wrap:nowrap"><h2>How Sectors Did</h2><select id="period" aria-label="Period"><option value="0">Daily</option><option value="1">Weekly</option><option value="2">Monthly</option><option value="3">Yearly</option><option value="4">Five Year</option></select></div>
+<p class="note" style="margin-top:6px"><span id="heatDate"></span> Tap a sector to find its news.</p><div id="heat"></div>
+<div class="key"><span>Fell</span><i></i><span>Rose</span></div><details class="more" style="margin-top:8px"><summary>About These Numbers</summary><p class="note" id="basis"></p></details></div>
+<div class="card news" id="news" aria-live="polite"></div></div></section>
+
+<style>
+#macro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,40px)}#macro .card{display:grid;gap:16px;align-content:start}#macro .it b{display:block;font-size:calc(clamp(30px,3.4vw,42px)/var(--ts,1));line-height:1.08;letter-spacing:-.045em}
+.trk{display:block;position:relative;height:6px;background:var(--mid);margin:8px 0 6px;max-width:220px}.trk i{position:absolute;inset-block:0;background:var(--up)}.trk u{position:absolute;top:-6px;width:5px;height:18px;margin-left:-2px;background:var(--red)}#world{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 36px;margin-top:10px}.wrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 0;align-items:center;border-bottom:1px solid var(--line)}.pill{padding:4px 10px;font-weight:700;font-size:15px}
+@media(max-width:860px){#macro,#world{grid-template-columns:minmax(0,1fr)}#macro .card{grid-template-columns:repeat(2,minmax(0,1fr))}#macro h3{grid-column:1/-1}}
+</style>
+<section class="view" id="v-economy" hidden><p class="lead" id="ecoLead"></p><div id="macro"></div><div class="card"><h2>Around The World</h2><div id="world"></div></div><div class="card news" id="worldNews"></div><p class="note" id="ecoNote"></p></section>
+
+<style>
+.say{font-size:clamp(20px,2.6vw,26px);line-height:1.9;font-weight:700}.say select{font-size:.85em;color:var(--plum);border-color:var(--plum);vertical-align:middle}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0;font-size:calc(16px/var(--ts,1))}.three .note{font-size:.875em}.three>div{border-top:1px solid var(--ink);padding-top:8px}.three b{display:block;font-size:calc(clamp(34px,5.4vw,64px)/var(--ts,1));line-height:1;letter-spacing:-.05em;margin:4px 0 6px}
+.pf{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,3vw,40px);align-items:start}
+#fan{width:100%;height:270px;display:block;touch-action:pan-y}#fan text{font:600 13px Inter,sans-serif;fill:var(--soft)}
+#dots{display:flex;gap:3px;margin:12px 0 10px}#dots b{flex:1 1 0;transition:flex-grow .4s;padding:12px 10px;min-height:64px;background:var(--up);overflow:hidden;white-space:nowrap}#dots b.l{background:var(--dn)}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none;width:100%;height:36px;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--ink)}input[type=range]::-moz-range-track{height:2px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:28px;margin-top:-13px;background:var(--red);border:0}input[type=range]::-moz-range-thumb{width:14px;height:28px;border-radius:0;background:var(--red);border:0}
+svg.pic,svg.viz{width:100%;height:290px;display:block}svg.pic text,svg.viz text{font-family:Inter,sans-serif;font-size:14px}
+#fam,.tabs,.pills{display:flex;gap:6px;flex-wrap:wrap}#fam button,.tabs button,.pills button{min-height:44px;border:1px solid var(--line);background:var(--card);padding:6px 14px;font-weight:700;font-size:15px}
+#fam{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0 12px}#fam button{display:grid;justify-items:center;gap:2px;padding:8px 4px;font-size:calc(15px/var(--ts,1))}#fam svg{width:36px;height:36px}#fam b{font-size:1.2em}
+#fam [aria-pressed=true],.tabs [aria-pressed=true],.pills [aria-pressed=true]{border-color:var(--plum);background:var(--plum);color:var(--onplum)}
+#mosaic{display:flex;gap:3px;height:260px}.mcol{display:flex;flex-direction:column;gap:3px;flex:1 1 0;transition:flex-grow .4s}.mcol button{transition:flex-grow .4s,background-color .4s;flex:1 1 0;min-height:0;border:0;padding:4px;overflow:hidden;font-size:calc(14px/var(--ts,1));line-height:1.15;display:grid;align-content:center;justify-items:center;gap:2px;text-align:center}.mcol [aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--plum)}
+.tabs+p{margin:12px 0 6px}.lv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 0 2px}.lv label b,.lv label span{display:block}.lv label b{line-height:1.3}.lv input{grid-column:1/-1}.lvv{text-align:right;display:grid}
+.dv{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) 48px;gap:10px;align-items:center;padding:3px 0;font-size:calc(15px/var(--ts,1))}.dv>b{text-align:right}.dvb{position:relative;height:14px;background:var(--mid)}.dvb i{position:absolute;inset-block:0;transition:left .35s,width .35s,background-color .35s}.dvb u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--plum)}
+.bar2{padding:7px 0;font-size:15px;line-height:1.3}.bar2 .row{flex-wrap:nowrap;gap:12px;margin-bottom:5px;align-items:baseline}.bar2 b{white-space:nowrap;flex:none}
+#evl{display:grid;gap:4px;align-content:start}#evl button{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:0;background:none;min-height:44px;padding:4px 10px 4px 6px}#evl i{border-radius:50%;font-style:normal;font-weight:800;width:28px;height:28px;border:2px solid var(--plum);display:grid;place-items:center;font-size:14px}#evl [aria-pressed=true]{background:var(--mid)}#evl [aria-pressed=true] i{background:var(--plum);color:var(--onplum)}
+#weights{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 24px}#weights label{display:grid;grid-template-columns:1fr 84px;gap:8px;align-items:center}#weights input{min-height:44px;border:1px solid var(--line);background:var(--bg);padding:6px 10px;font-size:16px;text-align:right}
+table{border-collapse:collapse;font-size:14px}th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,3vw,40px);align-items:start}@media(max-width:860px){.pf,.half{grid-template-columns:minmax(0,1fr)}#fan{height:230px}}@media(max-width:480px){#fam span{font-size:.867em;text-align:center;line-height:1.15}#fam button{align-content:start}}@media(max-width:480px){.three{gap:8px}.three .note{font-size:.8125em;line-height:1.3;display:block}}
+</style>
+<section class="view" id="v-portfolio" hidden>
+<div class="pf"><div class="card"><h2 style="margin-bottom:8px">Model Portfolio</h2><p class="say">Put $100 in a <select id="preset" aria-label="Portfolio"><option value="bal">Balanced 60/40</option><option value="gro">Growth</option><option value="def">Defensive</option><option value="eq">Equal Sectors</option><option value="cus">Custom</option></select> mix for <select id="hz" aria-label="Horizon"><option value="1">1 year</option><option value="3">3 years</option><option value="5">5 years</option></select></p>
+<div class="three num" id="kpi"></div><svg id="fan" role="img" aria-label="Range of simulated portfolio values over time"></svg><p class="note" id="fanTip"></p>
+<div class="row" style="margin-top:12px"><button class="btn main" id="playFan">Play one future</button><button class="btn" id="clearFan" hidden>Clear</button></div><p id="fanStory" role="status" style="margin-top:10px"></p>
+<h3 style="margin-top:22px" id="lossT"></h3><div id="dots" aria-hidden="true"></div><p class="note" id="deep"></p></div>
+<div class="card"><h2>What Kind Of Year?</h2><p class="note" style="margin-top:6px">Four kinds of year, each split into three scenarios. Wider and taller blocks are more likely. Color shows how your mix does. Tap a block to open it.</p><div id="fam"></div><div id="mosaic"></div><p id="ent" style="margin-top:14px"></p></div></div>
+<div class="pf"><div class="card"><h2 style="margin-bottom:12px">Pull The Levers</h2><div id="panel"></div></div><div class="card"><h2 id="winT" style="margin-bottom:12px"></h2><div id="wins"></div><p style="margin-top:14px">Across all scenarios, your typical $100 becomes <b class="num" id="typ"></b>.</p></div></div>
+<div class="card"><h2>What Could Shake Things Up</h2><p class="note" style="margin:6px 0 14px">Sudden events over the next 12 months. Farther right is more likely. Lower is more painful for your mix.</p><div class="half"><div><svg id="evmap" class="pic" style="height:330px" role="img" aria-label="Events by likelihood and effect"></svg><div id="evs"></div></div><div id="evl"></div></div></div>
+<div class="card"><details class="more"><summary>Edit Weights</summary><p class="note" id="wsum" style="margin-bottom:10px"></p><div id="weights"></div></details>
+<details class="more"><summary>Assumptions Behind The Simulation</summary>
+<div class="lv" style="max-width:520px"><label for="prem"><b>Stock Premium Over Cash</b><span class="note">What the whole stock market earns above cash over the long run</span></label><b class="num" id="premv"></b><input type="range" id="prem" min="0" max="8" step="0.1" value="3.5"></div>
+<div style="display:grid;gap:10px;max-width:75ch;padding:12px 0" id="assume"></div><h3 style="margin:8px 0">Long-Run Returns</h3><div class="scroll" id="ttab"></div><h3 style="margin:20px 0 8px">What Each Lever Does</h3><div class="scroll" id="rtab" style="padding-bottom:12px"></div></details><button class="btn" id="reset" style="margin-top:10px">Reset odds and weights</button></div>
+</section>
+
+
+<style>
+.lg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,40px);align-items:start}
+.find{font-size:clamp(18px,2.1vw,22px);line-height:1.4;letter-spacing:-.015em;max-width:62ch;margin-bottom:20px}
+.twin{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:4px}.twin .note{font-size:calc(14px/var(--ts,1))}
+.seg{display:flex;gap:2px;height:52px}.seg i{font-style:normal;min-width:0;overflow:hidden;display:grid;align-content:center;justify-items:center;font-size:calc(13px/var(--ts,1));line-height:1.15;white-space:nowrap}.seg b{font-size:1.154em}
+.sw{display:inline-flex;align-items:center;gap:6px;margin-right:14px;white-space:nowrap}.sw i{width:14px;height:14px}
+.pv{border-top:1px solid var(--line);padding:10px 0 4px}.pv select{min-width:0;flex:1 1 auto}
+#lab-index,#lab-tool{display:grid;gap:clamp(30px,3.5vw,44px)}#lt-name{font-size:clamp(28px,4vw,38px);margin-bottom:12px}
+#lt-status{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-weight:700}#lt-status:empty{display:none}
+#lt-papers,#lt-as{padding-left:20px;max-width:75ch;display:grid;gap:8px;padding-bottom:12px}
+@media(max-width:1100px){.lg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-lab" hidden>
+<div id="lab-index"><p class="lead"><b>Nine methods from the research literature, run on your own mix and odds.</b> Every number below is live. Open a tool to work with it.</p><div class="lg" id="lab-groups"></div>
+<details class="more card"><summary>How To Read This Screen</summary><p class="note" style="max-width:70ch">Each tool reads the mix, odds and levers you set on the Portfolio screen, so its answer changes when they do. Some tools can write a result back to your portfolio, and each of those can be undone on the spot. A paper marked as a preprint has not been peer reviewed yet. The tools show what follows from your assumptions, which are listed at the foot of each one.</p></details></div>
+<div id="lab-tool" hidden><div><button class="btn" data-go="lab">All tools</button></div>
+<div><h2 id="lt-name"></h2><p class="lead" id="lt-ask"></p></div>
+<div class="card" id="lt-body"></div><p id="lt-status" role="status"></p>
+<div class="card tp"><h2>The Idea</h2><p id="lt-idea"></p><div class="two"><div><h3>General Form</h3><div id="lt-f"></div><p class="note" id="lt-fn" style="color:inherit"></p></div><div><h3>This Example</h3><div id="lt-e"></div><p id="lt-en"></p></div></div></div>
+<div class="card"><details class="more"><summary>Papers Behind This</summary><ul id="lt-papers"></ul></details><details class="more"><summary>Key Assumptions</summary><ul id="lt-as"></ul></details></div></div>
+</section>
+
+<style>
+.tp{display:grid;gap:26px}.tp p{max-width:68ch}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.two>div{padding:18px;background:var(--mid)}.two>:first-child{background:var(--sun);color:light-dark(#111,#fff)}
+.katex-display{margin:14px 0!important;overflow-x:auto;overflow-y:hidden;padding-block:4px}.two .katex{font-size:1.08em}
+.hint{border-top:1px solid var(--ink);padding:10px 0;margin-top:10px;width:fit-content}@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="view" id="v-base" hidden><p class="lead"><b>Before you judge one company, ask how companies like it usually turn out.</b> Kahneman and Tversky showed in 1973 that people skip this step. Michael Mauboussin turned the remedy into tables for investors.</p>
+<div class="pf"><div class="card"><div class="row between"><h2>How Long Does An Edge Last?</h2><select id="bsel" aria-label="Sector"></select></div><div class="pills" id="bind" style="margin:14px 0"></div><svg id="fade" class="pic" role="img" aria-label="Expected fade toward the typical return"></svg>
+<div class="lv"><label for="bx"><b>What The Company Earns Today</b><span class="note">Return on capital</span></label><b class="num" id="bxv"></b><input type="range" id="bx" min="-5" max="45" step="1" value="35"></div><p id="fadeT"></p>
+<div class="two" style="margin-top:16px"><div><h3>General Form</h3><div id="bf"></div><p class="note" style="color:inherit">μ is the typical return, r the share of the gap that survives, and x₀ today’s return.</p></div><div><h3>This Example</h3><div id="be"></div></div></div><p class="note" id="bnote" style="margin-top:14px"></p></div>
+<div style="display:grid;gap:clamp(24px,3vw,40px)"><div class="card"><h2>What Is Normal Here?</h2><div id="mar" style="margin-top:12px"></div></div>
+<div class="card"><h2>Every Industry At A Glance</h2><p class="note" style="margin-top:6px">Farther right, an edge lasts longer. Higher up, the typical company earns more. Tap a dot.</p><svg id="imap" class="pic" style="height:360px;margin-top:10px" role="img" aria-label="Industries by persistence and typical return"></svg></div></div></div>
+<div class="card"><div class="row between"><h2>Is That Growth Realistic?</h2><select id="gk" aria-label="Growth measure"><option value="s5">Sales, 5 years</option><option value="s10">Sales, 10 years</option><option value="s1">Sales, 1 year</option><option value="e5">Profits, 5 years</option></select></div><p class="lead" id="gT" style="margin:12px 0;font-size:18px"></p><svg id="ghist" class="pic" role="img" aria-label="How fast companies have grown"></svg><div class="lv"><label for="gx"><b>Growth You Have In Mind</b></label><b class="num" id="gxv"></b><input type="range" id="gx" min="-25" max="45" step="1" value="20"></div><p class="note">All US sectors together, 1950–2015. Mauboussin’s book doesn’t split these by sector. Source: <a href="https://operators.macro-ops.com/wp-content/uploads/2016/10/Base-Rate-Book.pdf" target="_blank" rel="noopener">The Base Rate Book, 2016</a>.</p></div>
+<div class="card"><details class="more"><summary>All Industries In A Table</summary><div class="scroll" id="tall"></div></details><details class="more"><summary>Key Assumptions</summary><ul style="padding-left:20px;max-width:70ch"><li>The past is a fair guide to the future, which weakens when an industry is changing fast.</li><li>These are averages. Single companies land far above and below them.</li><li>The fade treats high and low earners the same way.</li></ul></details></div></section>
+
+<style>#pic{border-block:1px solid var(--ink);padding:16px 0}#pic svg{height:320px}.say2{margin-top:6px;max-width:none!important}</style>
+<section class="view" id="v-topic" hidden><div class="card tp" id="topicBox"></div><div class="row"><button class="btn" id="tp">Previous</button><button class="btn" id="tn">Next</button><span class="note" id="tdate"></span></div><div class="card"><h2 style="margin-bottom:14px">All Concepts</h2><div class="pills" id="chips"></div></div></section>
+<footer class="row between" style="padding-bottom:32px"><div style="max-width:62ch"><p class="note">For learning, not investment advice. Prices come from Google Finance and can lag by up to 20 minutes. Check a number before you act on it.</p><p class="note" id="upd" role="status" style="margin-top:8px"></p></div><label class="row"><span class="note">Automatic Updates</span><select id="auto"><option value="on">Every 5 minutes</option><option value="off">Off</option></select></label></footer>
+</main>
+<!-- Scripts, in the order they depend on each other. Data first, then the math, then the screens. -->
+<script src="/vendor/katex/katex.min.js"></script>
+<script src="mathx.js"></script>
+<script src="data.js"></script>
+<script src="scen.js"></script>
+<script src="base.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="anim.js"></script>
+<script src="topics.js"></script>
+<script src="viz.js"></script>
+<script src="prices.js"></script>
+<script src="app.js"></script>
+<script src="views.js"></script>
+<script src="portfolio.js"></script>
+<script src="lab.js"></script>
+<script src="lab-scenes.js"></script>
+<script src="lab-beliefs.js"></script>
+<script src="lab-sizing.js"></script>
+<script src="lab-evidence.js"></script>
+<script src="baserates.js"></script>
+<script src="learn.js"></script>
+<script src="start.js"></script>
+</body></html>
