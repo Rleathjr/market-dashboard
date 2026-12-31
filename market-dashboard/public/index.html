@@ -62,6 +62,15 @@ nav a{flex:1 0 auto;min-width:44px;padding:7px 4px 5px;color:var(--ink);flex-dir
 <div class="act"><p class="status" id="asof"></p><button class="btn" id="refresh">Update prices</button><a href="/guide" style="color:#fff;font-weight:600;padding-block:6px">How To Use This</a><p id="msg" role="status"></p></div>
 </header>
 <main class="wrap" id="mainw"><h1 id="hello">Overview</h1>
+<style>
+#vbar{margin-top:24px;border-block:1px solid var(--ink);padding:12px 0}#vbar .row{flex-wrap:nowrap;max-width:560px}#vbar label{flex:none;font-weight:700}#vsel{flex:1 1 0;text-overflow:ellipsis;padding-inline:10px}#vbar .btn{flex:none;padding-inline:14px}#vnote{margin-top:8px}.lk{border:0;background:none;padding:6px 0;font-weight:700;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+@media(max-width:480px){#vbar label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+#vwin{border:0;border-top:8px solid var(--red);background:var(--bg);color:var(--ink);padding:24px;width:min(640px,100vw - 24px);max-height:88vh;overflow:auto;overscroll-behavior:contain}#vwin::backdrop{background:#0009}#vbody,#vform{display:grid;gap:14px}#vwin input:not([type=file]),#vwin textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--ink);background:var(--bg);color:inherit;padding:10px;border-radius:0;resize:vertical;font-family:inherit}#vform label{margin-bottom:-8px}#vform .btn{justify-self:start}#vclose{flex:none}#vpic{height:230px}
+.vslots{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}.vslots button{border:1px solid var(--line);background:none;padding:10px;min-height:60px;text-align:left;display:grid;align-content:start;line-height:1.25}.vslots b{overflow:hidden;text-overflow:ellipsis}.vslots span{font-size:14px}.vslots [aria-pressed=true]{background:var(--plum);color:var(--onplum);border-color:var(--plum)}
+.vlog{list-style:none;margin:0;padding:0}.vlog li{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:6px;overflow-wrap:anywhere}
+</style>
+<div id="vbar" hidden><div class="row"><label for="vsel">Your View</label><select id="vsel" aria-label="Your view"></select><button class="btn" id="vsave">Save</button><button class="btn" id="vhist" hidden>History</button></div><p class="note" id="vnote" role="status"></p></div>
+<dialog id="vwin" aria-labelledby="vtitle"><div class="row between" style="flex-wrap:nowrap;align-items:start;margin-bottom:16px"><h2 id="vtitle"></h2><button class="btn" id="vclose">Close</button></div><div id="vbody"></div></dialog>
 
 <style>
 .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,36px)}.kp button{border:0;border-top:3px solid var(--ink);background:none;text-align:left;padding:12px 0 22px;display:grid;gap:4px;align-content:start}.kp{font-size:calc(16px/var(--ts,1))}.kp .note{font-size:.875em}.kp .tag{font-size:.8125em}.kp b{font-size:calc(clamp(34px,4.6vw,58px)/var(--ts,1));line-height:1;letter-spacing:-.055em;font-weight:800}.kp .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-weight:700}
@@ -139,7 +148,8 @@ table{border-collapse:collapse;font-size:14px}th,td{padding:7px 10px;text-align:
 <div class="three num" id="kpi"></div><svg id="fan" role="img" aria-label="Range of simulated portfolio values over time"></svg><p class="note" id="fanTip"></p>
 <div class="row" style="margin-top:12px"><button class="btn main" id="playFan">Play one future</button><button class="btn" id="clearFan" hidden>Clear</button></div><p id="fanStory" role="status" style="margin-top:10px"></p>
 <h3 style="margin-top:22px" id="lossT"></h3><div id="dots" aria-hidden="true"></div><p class="note" id="deep"></p></div>
-<div class="card"><h2>What Kind Of Year?</h2><p class="note" style="margin-top:6px">Four kinds of year, each split into three scenarios. Wider and taller blocks are more likely. Color shows how your mix does. Tap a block to open it.</p><div id="fam"></div><div id="mosaic"></div><p id="ent" style="margin-top:14px"></p></div></div>
+<div class="card"><h2>What Do You Expect?</h2><div class="tabs" id="askTabs" style="margin:14px 0 18px"><button data-ask="simple">Simple Questions</button><button data-ask="detail">Detailed Odds</button></div><div id="ask"></div><div id="oddsMap"><p class="note">Four kinds of year, each split into three scenarios. Wider and taller blocks are more likely. Color shows how your mix does. Tap a block to open it.</p><div id="fam"></div><div id="mosaic"></div><p id="ent" style="margin-top:14px"></p></div></div></div>
+<div class="card" id="ask2"></div>
 <div class="pf"><div class="card"><h2 style="margin-bottom:12px">Pull The Levers</h2><div id="panel"></div></div><div class="card"><h2 id="winT" style="margin-bottom:12px"></h2><div id="wins"></div><p style="margin-top:14px">Across all scenarios, your <span id="typFrom"></span> typically becomes <b class="num" id="typ"></b>.</p></div></div>
 <div class="card"><h2>What Could Shake Things Up</h2><p class="note" style="margin:6px 0 14px">Sudden events over the next 12 months. Farther right is more likely. Lower is more painful for your mix.</p><div class="half"><div><svg id="evmap" class="pic" style="height:330px" role="img" aria-label="Events by likelihood and effect"></svg><div id="evs"></div></div><div id="evl"></div></div></div>
 <div class="card"><details class="more"><summary>Edit Weights</summary><p class="note" id="wsum" style="margin-bottom:10px"></p><div id="weights"></div></details>
@@ -206,9 +216,11 @@ table{border-collapse:collapse;font-size:14px}th,td{padding:7px 10px;text-align:
 <script src="prices.js"></script>
 <script src="news.js"></script>
 <script src="app.js"></script>
+<script src="saved.js"></script>
 <script src="detail.js"></script>
 <script src="views.js"></script>
 <script src="assets.js"></script>
+<script src="ask.js"></script>
 <script src="portfolio.js"></script>
 <script src="lab.js"></script>
 <script src="lab-scenes.js"></script>

@@ -75,10 +75,10 @@ const Engine = (() => {
 
   // ---------- the model for one portfolio state ----------
   // P: { p: odds of each kind of year, sh: share of each scenario within its kind, lv: lever overrides by scenario id,
-  //      w: weights in percent, e: event odds in percent, prem: stock premium over cash in percent (optional) }
+  //      w: weights in percent, e: event odds in percent, imp: event size against its usual (1 = as listed), prem: stock premium over cash in percent (optional) }
   function model(P) {
     const prem = premiumOf(P);
-    const key = JSON.stringify([P.p, P.sh, P.lv, P.w, P.e, prem, rates]);
+    const key = JSON.stringify([P.p, P.sh, P.lv, P.w, P.e, P.imp, prem, rates]);
     if (memo.key === key) return memo.model;
     const q = probsFrom(P.p, P.sh), b = startReturns(prem);
     const pos = P.w.map(x => Math.max(0, +x || 0)), wt = sum(pos) || 1, w = pos.map(x => x / wt);
@@ -93,9 +93,10 @@ const Engine = (() => {
       m: R.map(r => dot(w, r)),                                   // the mix's return in each scenario
       s: S.map(Si => Math.sqrt(Math.max(0, quad(Si, w)))),         // and its volatility
       pe: EV.map((e, j) => clamp((P.e[j] ?? e.p) / 100, 0, 1)),
-      hit: EV.map(e => dot(w, e.m) / 100),
+      hits: EV.map((e, j) => e.m.map(x => Math.max(-90, x * (P.imp?.[j] ?? 1)) / 100)),   // each event's hit to each holding
       famP: FAM.map(ks => ks.reduce((t, k) => t + q[k], 0))
     };
+    M.hit = M.hits.map(h => dot(w, h));                           // and to the mix
     M.mean = dot(q, M.m);
     memo = { key, model: M };
     return M;
@@ -309,7 +310,6 @@ const Engine = (() => {
     return { flat, fStar, fmax, fCash, g0, g1: growthOf(M, 1), gStar: growthOf(M, fStar), gHalf: growthOf(M, fStar / 2), simple: v > 0 ? (M.mean - cash) / v : 0, excess: M.mean - cash, vol: Math.sqrt(v) };
   }
   // The long-only mix of the 14 holdings that grows fastest under odds q. Projected gradient ascent on a concave function.
-  const HITS = EV.map(e => e.m.map(x => x / 100));
   function growthFn(M, q) {
     const Sbar = AS.map(() => new Float64Array(NA));               // odds-weighted covariance, built once
     for (let i = 0; i < NS; i++) if (q[i] > 0) for (let a = 0; a < NA; a++) { const row = M.S[i][a], out = Sbar[a]; for (let b = 0; b < NA; b++) out[b] += q[i] * row[b]; }
@@ -318,14 +318,14 @@ const Engine = (() => {
       for (let i = 0; i < NS; i++) if (q[i] > 0) { const b = 1 + dot(w, M.R[i]); if (b <= 0) return -Infinity; g += q[i] * Math.log(b); }
       let v = 0; for (let a = 0; a < NA; a++) if (w[a]) v += w[a] * dot(Sbar[a], w);
       g -= v / 2;
-      for (let j = 0; j < NE; j++) { const h = dot(w, HITS[j]), p = M.pe[j]; g += p * Math.log(1 + h) - Math.log(1 + p * h); }
+      for (let j = 0; j < NE; j++) { const h = dot(w, M.hits[j]), p = M.pe[j]; g += p * Math.log(1 + h) - Math.log(1 + p * h); }
       return g;
     };
     const grad = w => {
       const g = new Array(NA).fill(0);
       for (let i = 0; i < NS; i++) if (q[i] > 0) { const k = q[i] / (1 + dot(w, M.R[i])); for (let a = 0; a < NA; a++) g[a] += k * M.R[i][a]; }
       for (let a = 0; a < NA; a++) g[a] -= dot(Sbar[a], w);
-      for (let j = 0; j < NE; j++) { const h = dot(w, HITS[j]), p = M.pe[j], k = p / (1 + h) - p / (1 + p * h); for (let a = 0; a < NA; a++) g[a] += k * HITS[j][a]; }
+      for (let j = 0; j < NE; j++) { const h = dot(w, M.hits[j]), p = M.pe[j], k = p / (1 + h) - p / (1 + p * h); for (let a = 0; a < NA; a++) g[a] += k * M.hits[j][a]; }
       return g;
     };
     return { value, grad };

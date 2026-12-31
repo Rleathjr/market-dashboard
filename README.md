@@ -10,6 +10,7 @@ A live view of US sectors and world markets, with a portfolio simulator and a la
 - **Assets:** rates and the yield curve, bond funds, commodities, crypto, and listed stand-ins for private markets.
 - **Economy:** world indexes and key US readings against their normal ranges, each with its history and how it was revised.
 - **Portfolio:** a simulator with probability-weighted regimes, twelve scenarios with adjustable levers, and event odds.
+- **Your View:** three slots for saved views, each with a dated history. Simple 1 to 10 questions set the same odds and levers as the detailed controls.
 - **Lab:** nine tools, among them entropy pooling, Kelly sizing, hierarchical risk parity and the deflated Sharpe ratio.
 - **Base Rates**, inside the Lab: how long an edge lasts by industry, after Mauboussin.
 - **Learn:** one quant finance concept a day, with a picture, a formula beside a worked example, and step-by-step hints.

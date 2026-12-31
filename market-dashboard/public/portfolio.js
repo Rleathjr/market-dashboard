@@ -236,6 +236,7 @@
 
   App.view('portfolio', {
     init() {
+      App.ask.init();
       $('mosaic').innerHTML = REG.map((r, f) => `<div class="mcol" id="mc${f}">${kidsOf(f).map(i => `<button data-sc="${i}" id="mb${i}"><span>${SC[i].n}</span><b class="num"></b></button>`).join('')}</div>`).join('');
       $('fam').innerHTML = REG.map((r, f) => `<button data-fam="${f}" id="fb${f}"><svg viewBox="0 0 44 44" aria-hidden="true">${YEAR_ICON[r.id]}</svg><span>${r.n}</span><b class="num" id="rp${f}"></b></button>`).join('');
       $('evl').innerHTML = EV.map((e, i) => `<button data-ev="${i}" id="ev${i}"><i>${i + 1}</i><span>${e.n}</span><b class="num"></b></button>`).join('');
@@ -284,14 +285,14 @@
       $('preset').onchange = e => { S.P.preset = e.target.value; if (PRE[S.P.preset]) S.P.w = [...PRE[S.P.preset]]; App.changed(); };
       $('hz').onchange = e => { S.P.hz = +e.target.value; App.changed(); };
       $('prem').oninput = e => { S.P.prem = +e.target.value; App.changed(); };
-      $('reset').onclick = () => { S.P = { ...App.newPortfolio(), amt: S.P.amt }; panelKey = ''; eventShown = -1; App.changed(); };
+      $('reset').onclick = () => { Saved.use(null); scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }); };
     },
     render() {
       const M = App.model(), R = App.sim();
       fanData = R;
       const key = M.key + '|' + S.P.hz;
       if (key !== trailKey) { trailKey = key; if (live || trails.length) clearFutures(); }
-      controls(); summary(R); mosaic(M); panel(M); events(M);
+      controls(); summary(R); App.ask.draw(R); mosaic(M); panel(M); events(M);
       // the fan opens out from where you start on arrival, then glides whenever the simulation changes
       const flat = R.fan.flat();
       Anim.glide('portfolio:fan' + flat.length, flat, v => { fanNow = v; drawFan(); }, { from: flat.map(() => 100) });

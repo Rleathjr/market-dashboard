@@ -7,7 +7,7 @@
 const App = (() => {
   const TITLES = { overview: 'Overview', markets: 'Sectors', assets: 'Assets', economy: 'Economy', portfolio: 'Portfolio', lab: 'Lab', base: 'Base Rates', topic: 'Learn' };
   const views = {};
-  const newPortfolio = () => ({ v: 2, preset: 'bal', hz: 1, w: [...PRE.bal], p: REG.map(r => r.p), sh: SC.map(s => s.sh), lv: {}, e: EV.map(e => e.p), amt: 1e4 });
+  const newPortfolio = () => ({ v: 2, preset: 'bal', hz: 1, w: [...PRE.bal], p: REG.map(r => r.p), sh: SC.map(s => s.sh), lv: {}, e: EV.map(e => e.p), imp: EV.map(() => 1), amt: 1e4, view: null });
   const AMOUNT = [1, 1e9];                          // the smallest and largest portfolio, in dollars
   const firstSector = SECT[store.get('sel', 'XLK')] ? store.get('sel', 'XLK') : 'XLK';
 
@@ -57,8 +57,9 @@ const App = (() => {
     state.touched = true;
     touch();
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => save('portfolio', state.P), 900);
+    saveTimer = setTimeout(keepNow, 900);
   }
+  function keepNow() { clearTimeout(saveTimer); saveTimer = 0; save('portfolio', state.P); }
   // Read a saved portfolio. The first version had no scenarios or levers: keep its odds and weights and fill in the rest.
   function readPortfolio(v) {
     const o = newPortfolio(), list = (a, n) => Array.isArray(a) && a.length === n && a.every(x => num(x) && x >= 0);
@@ -75,10 +76,12 @@ const App = (() => {
     const P = {
       ...o, preset: PRE[v.preset] ? v.preset : 'cus', hz: [1, 3, 5].includes(v.hz) ? v.hz : 1,
       w: v.w.map(x => Math.min(100, x)), p: v.p.map(x => x / total * 100), sh: list(v.sh, 12) ? [...v.sh] : o.sh, lv,
-      e: EV.map((e, i) => num(v.e?.[i]) ? MX.clamp(v.e[i], 1, 99) : e.p)
+      e: EV.map((e, i) => num(v.e?.[i]) ? MX.clamp(v.e[i], 1, 99) : e.p),
+      imp: EV.map((_, i) => num(v.imp?.[i]) ? MX.clamp(v.imp[i], 0, 2) : 1)
     };
     if (num(v.amt)) P.amt = MX.clamp(v.amt, ...AMOUNT);
     if (num(v.prem)) P.prem = MX.clamp(v.prem, 0, 10);
+    if (typeof v.view === 'string') P.view = v.view;  // the saved view it came from (saved.js)
     return P;
   }
 
@@ -160,7 +163,7 @@ const App = (() => {
     document.documentElement.style.setProperty('--ts', textScale(document.querySelector('nav')).toFixed(3));
     showTab();
   }
-  function render() { cancelAnimationFrame(frame); frame = 0; views[current]?.render(sub); }
+  function render() { cancelAnimationFrame(frame); frame = 0; Saved.draw(current); views[current]?.render(sub); }
   function touch() { if (!frame) frame = requestAnimationFrame(render); }
   // Open a screen, after first changing some state if needed.
   function go(target, before) {
@@ -173,6 +176,8 @@ const App = (() => {
     const market = saved('market'), P = saved('portfolio');
     if (Array.isArray(market?.days) && Prices.isNewer(market, state.market)) state.market = market;
     state.P = (P && readPortfolio(P)) || state.P;
+    if (!Saved.has(state.P.view)) state.P.view = null;
+    Saved.init();
     for (const name in views) views[name].init?.();
     $('refresh').onclick = () => refresh();
     $('auto').value = store.get('auto', 'on') === 'off' ? 'off' : 'on';
@@ -184,11 +189,16 @@ const App = (() => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { fitType(); maybeRefresh(); } });   // the text-size setting may have changed meanwhile
     fitType(); syncRates(); header(); route();
     addEventListener('hashchange', route);
+    addEventListener('pagehide', () => { if (saveTimer) keepNow(); });       // don't lose an edit made just before leaving
+    addEventListener('storage', e => {                // the same site open in another window: keep the two in step
+      const P = e.key === 'portfolio' && readPortfolio(saved('portfolio'));
+      if (P) { clearTimeout(saveTimer); saveTimer = 0; state.P = P; touch(); }
+    });
     maybeRefresh();
   }
 
   return {
-    state, RANGES, CAP, view: (name, v) => { views[name] = v; }, start, touch, go, changed, refresh,
+    state, RANGES, CAP, view: (name, v) => { views[name] = v; }, start, touch, go, changed, keepNow, readPortfolio, refresh,
     model, sim, money, AMOUNT, newPortfolio, val: numberIn, macro, macroVal, signal, fresh
   };
 })();
