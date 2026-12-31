@@ -1,6 +1,7 @@
 // The server. Cloudflare serves everything in public/ by itself; this code runs only for /api/ addresses.
 //   /api/prices   the price sheet
 //   /api/news     recent headlines for one topic, such as /api/news?topic=XLK
+//   /api/status   whether the headlines are working, and why not
 //
 // GET /api/prices returns { values, readAt }: the cells of the price sheet, as rows of text. The page checks
 // the numbers (public/prices.js). To read another sheet, share it as "Anyone with the link, Viewer" and change SHEET,
@@ -122,11 +123,19 @@ async function news(topic, env) {
   }
 }
 
+// In words, for whoever looks after the site. It never includes the key.
+async function status(env) {
+  if (!env.FINNHUB_KEY?.trim()) return json({ news: 'FINNHUB_KEY is missing' });
+  try { return json({ news: 'working', stories: (await gather('XLK', env.FINNHUB_KEY.trim())).length }); }
+  catch (e) { return json({ news: e.name === 'TimeoutError' ? 'Finnhub took too long' : /^Finnhub answered/.test(e.message) ? e.message : 'Finnhub could not be reached' }); }
+}
+
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
-    if (pathname !== '/api/prices' && pathname !== '/api/news') return json({ error: 'Not found' }, 404);
+    if (!['/api/prices', '/api/news', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
     if (request.method !== 'GET') return json({ error: 'Use GET' }, 405);
+    if (pathname === '/api/status') return status(env);
     return pathname === '/api/news' ? news(searchParams.get('topic') || '', env) : prices(env);
   }
 };

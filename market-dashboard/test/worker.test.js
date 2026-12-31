@@ -80,3 +80,11 @@ test('news: refuses unknown topics, a missing key and total failure calmly', asy
   assert.equal((await get('/api/news?topic=XLK', {})).status, 503);
   assert.equal((await get('/api/news?topic=XLK', KEY)).status, 502);
 });
+test('status says what is wrong without giving the key away', async () => {
+  let code = 401;
+  mock.method(globalThis, 'fetch', async () => code === 200 ? reply([one('Nvidia story', 1)]) : new Response('', { status: code }));
+  assert.equal((await (await get('/api/status', {})).json()).news, 'FINNHUB_KEY is missing');
+  assert.equal(await (await get('/api/status', KEY)).text(), '{"news":"Finnhub answered 401"}');
+  code = 200;
+  assert.deepEqual(await (await get('/api/status', KEY)).json(), { news: 'working', stories: 1 });
+});

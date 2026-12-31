@@ -3,5 +3,6 @@
   "main": "market-dashboard/src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./market-dashboard/public" },
+  "keep_vars": true,
   "observability": { "enabled": true }
 }
