@@ -1,5 +1,7 @@
 # Sector Market Dashboard
 
+Built by [Randall Leath](https://github.com/Rleathjr). [See it live](https://market-dashboard.rfljreducation.workers.dev/).
+
 A live view of US sectors and world markets, with a portfolio simulator and a lab of research tools drawn from probability and information theory. It runs on Cloudflare Workers with no framework and no build step.
 
 ## What It Does

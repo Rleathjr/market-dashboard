@@ -4,6 +4,7 @@
 <meta name="description" content="Live US sector performance, the world economy, a portfolio simulator with weighted scenarios, and a lab of research tools from probability and information theory.">
 <meta property="og:title" content="Sector Market Dashboard">
 <meta property="og:description" content="Live sector performance, portfolio scenarios and research tools from probability and information theory.">
+<meta name="author" content="Randall Leath">
 <meta name="theme-color" content="#d81e15">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/vendor/inter/inter.css">
@@ -186,7 +187,7 @@ table{border-collapse:collapse;font-size:14px}th,td{padding:7px 10px;text-align:
 
 <style>#pic{border-block:1px solid var(--ink);padding:16px 0}#pic svg{height:320px}.say2{margin-top:6px;max-width:none!important}</style>
 <section class="view" id="v-topic" hidden><div class="card tp" id="topicBox"></div><div class="row"><button class="btn" id="tp">Previous</button><button class="btn" id="tn">Next</button><span class="note" id="tdate"></span></div><div class="card"><h2 style="margin-bottom:14px">All Concepts</h2><div class="pills" id="chips"></div></div></section>
-<footer class="row between" style="padding-bottom:32px"><div style="max-width:62ch"><p class="note">For learning, not investment advice. Sector and index prices come from Google Finance and can lag by up to 20 minutes. Headlines are gathered by Finnhub and link to their publishers. Check a number before you act on it.</p><p class="note" id="upd" role="status" style="margin-top:8px"></p></div><label class="row"><span class="note">Automatic Updates</span><select id="auto"><option value="on">Every 5 minutes</option><option value="off">Off</option></select></label></footer>
+<footer class="row between" style="padding-bottom:32px"><div style="max-width:62ch"><p style="margin-bottom:10px"><b>Built by <a href="https://github.com/Rleathjr" target="_blank" rel="noopener author">Randall Leath</a></b></p><p class="note">For learning, not investment advice. Sector and index prices come from Google Finance and can lag by up to 20 minutes. Headlines are gathered by Finnhub and link to their publishers. Check a number before you act on it.</p><p class="note" id="upd" role="status" style="margin-top:8px"></p></div><label class="row"><span class="note">Automatic Updates</span><select id="auto"><option value="on">Every 5 minutes</option><option value="off">Off</option></select></label></footer>
 </main>
 <!-- Scripts, in the order they depend on each other. Data first, then the math, then the screens. -->
 <script src="/vendor/katex/katex.min.js"></script>
