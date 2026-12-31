@@ -24,7 +24,7 @@
   };
   const FRED = () => `${link('https://fred.stlouisfed.org', 'FRED')}`, FINNHUB = () => link('https://finnhub.io', 'Finnhub');
   const NOTE = {
-    rates: () => `Changes are in basis points: 100 make one percentage point. Rates are published a business day or so late. Sources: Federal Reserve Board, US Treasury and Federal Reserve Bank of New York (SOFR), through ${FRED()}. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. By using it, you agree to the ${link('https://fred.stlouisfed.org/docs/api/terms_of_use.html', 'FRED® API Terms of Use')}.`,
+    rates: () => `Changes are in basis points: 100 make one percentage point. Rates are published a business day or so late, so the 10-year here can differ from the live one on the Economy screen. The prime rate is updated every few weeks. Sources: Federal Reserve Board, US Treasury and Federal Reserve Bank of New York (SOFR), through ${FRED()}. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. By using it, you agree to the ${link('https://fred.stlouisfed.org/docs/api/terms_of_use.html', 'FRED® API Terms of Use')}.`,
     bonds: () => `Each price is of a fund that holds these bonds, and leaves out the interest it pays. Changes are since the last close. Source: ${FINNHUB()}.`,
     commodities: () => `Metals are spot prices. Oil and gas are daily spot prices that are published about once a week, so each shows its date. Copper and crops are funds that hold futures, whose prices can drift from the raw material’s. Sources: ${link('https://xaus.com', 'XAUS')}, US Energy Information Administration through ${FRED()}, ${FINNHUB()}. This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.`,
     crypto: () => `Crypto trades day and night, so changes are over the last 24 hours. Source: ${link('https://www.coinbase.com', 'Coinbase')}.`,
@@ -99,7 +99,7 @@
       document.querySelectorAll('#atabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === group));
       $('alead').innerHTML = lead(I);
       $('acurveCard').hidden = group !== 'rates' || !any;
-      if (group === 'rates') curve(I);
+      if (group === 'rates') { curve(I); $('acurveWhen').textContent = `Blue is ${I.DGS10 ? shortDay(I.DGS10.date) : 'now'}. Gray is about a month earlier.`; }
       $('alist').innerHTML = any ? PARTS[group].map(([title, ids]) => { const rows = ids.filter(id => I[id]).map(id => row(id, I[id])).join(''); return rows ? `<div class="card"><h2>${title}</h2>${rows}</div>` : ''; }).join('')
         : `<p>${h.waiting ? 'Getting prices…' : 'These prices aren’t available right now. They will be tried again in a few minutes.'}</p>`;
       $('anote').innerHTML = NOTE[group]();

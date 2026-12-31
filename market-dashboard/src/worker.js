@@ -132,7 +132,7 @@ async function news(topic, env) {
 // Fed's public data service, whose key is the secret FRED_KEY.
 const SERIES = {                                    // FRED's name for it, how to ask, and the age in days at which it is too old to show
   oil: ['DCOILWTICO', '', 21], pce: ['PCEPILFE', '&units=pc1', 130], gdp: ['A191RL1Q225SBEA', '', 230],
-  brent: ['DCOILBRENTEU', '', 21], gas: ['DHHNGSP', '', 21], jobs: ['ICSA', '', 28], ffrHigh: ['DFEDTARU', '', 14], ffrLow: ['DFEDTARL', '', 14]
+  brent: ['DCOILBRENTEU', '', 21], gas: ['DHHNGSP', '', 21], DPRIME: ['DPRIME', '', 45], jobs: ['ICSA', '', 28], ffrHigh: ['DFEDTARU', '', 14], ffrLow: ['DFEDTARL', '', 14]
 };
 const held = {};                                    // by reading: { value, at, tried }
 // The reading if it was taken under `seconds` ago, else a new one. If that fails, the old one, for up to a week, and
@@ -247,7 +247,7 @@ async function past(id, env) {
   if (!Object.hasOwn(PAST, id)) return json({ error: 'Unknown reading' }, 400);
   if (id === 'gold') {
     const points = await keep('past:gold', 3600, async () => {
-      const v = await getJSON('XAUS', 'https://xaus.com/api/v1/history?days=370&compact=1', 3600), list = (v?.points || []).filter(p => p?.d && Number(p.c) > 0).map(p => [p.d, Number(p.c)]);
+      const v = await getJSON('XAUS', 'https://xaus.com/api/v1/history?days=370&compact=1', 3600), list = (v?.points || []).filter(p => p?.d >= isoDay(Date.now() - 366 * 864e5) && Number(p.c) > 0).map(p => [p.d, Number(p.c)]);
       if (list.length < 2) throw new Error('XAUS gave no history');
       return list;
     });
