@@ -80,11 +80,47 @@ test('news: refuses unknown topics, a missing key and total failure calmly', asy
   assert.equal((await get('/api/news?topic=XLK', {})).status, 503);
   assert.equal((await get('/api/news?topic=XLK', KEY)).status, 502);
 });
-test('status says what is wrong without giving the key away', async () => {
-  let code = 401;
-  mock.method(globalThis, 'fetch', async () => code === 200 ? reply([one('Nvidia story', 1)]) : new Response('', { status: code }));
-  assert.equal((await (await get('/api/status', {})).json()).news, 'FINNHUB_KEY is missing');
-  assert.equal(await (await get('/api/status', KEY)).text(), '{"news":"Finnhub answered 401"}');
-  code = 200;
-  assert.deepEqual(await (await get('/api/status', KEY)).json(), { news: 'working', stories: 1 });
+const ago = days => new Date(NOW - days * 864e5).toISOString().slice(0, 10);
+const FRED = { ICSA: [['181000', 5], ['183000', 12]], PCEPILFE: [['3.41', 40], ['3.33', 70]], A191RL1Q225SBEA: [['4.3', 92]], DFEDTARU: [['4.25', 0]], DFEDTARL: [['4.00', 0]], DCOILWTICO: [['.', 1], ['80.90', 2], ['82.42', 3]] };
+const sources = (broken = {}) => async url => {
+  url = String(url);
+  if (url.includes('/v1/spot')) return broken.gold ? new Response('', { status: 429 }) : reply({ spot_usd_oz: 3580.7, price_as_of: new Date(NOW).toISOString() });
+  if (url.includes('/v1/history')) return broken.history ? new Response('', { status: 500 }) : reply({ trading_day: ago(0), points: [{ d: ago(1), c: 3600 }, { d: ago(0), c: 3580 }, { d: ago(2), c: 3500 }] });
+  if (url.includes('stlouisfed')) return broken.fred ? new Response('', { status: 400 }) : reply({ observations: FRED[new URL(url).searchParams.get('series_id')].map(([value, d]) => ({ value, date: ago(d) })) });
+  return reply([one('Nvidia story', 1)]);
+};
+const ALL = { FINNHUB_KEY: 'secret-key', FRED_KEY: 'fred-key' };
+test('economy: every reading, with the one before it, skipping days without a value', async () => {
+  const f = mock.method(globalThis, 'fetch', sources());
+  const v = await (await get('/api/economy', ALL)).json();
+  assert.deepEqual(v.gold, { value: 3580.7, was: 3600, date: ago(0) });
+  assert.deepEqual(v.oil, { value: 80.9, was: 82.42, date: ago(2) });
+  assert.deepEqual(v.ffr, { low: 4, high: 4.25, date: ago(0) });
+  assert.deepEqual([v.pce.value, v.gdp.value, v.jobs.was], [3.41, 4.3, 183000]);
+  const n = f.mock.callCount();
+  await get('/api/economy', ALL);
+  assert.equal(f.mock.callCount(), n);
+});
+test('economy: works without a FRED key, and one source failing leaves the other', async () => {
+  mock.method(globalThis, 'fetch', sources({ history: true }));
+  assert.deepEqual(await (await get('/api/economy', {})).json(), { gold: { value: 3580.7, was: null, date: ago(0) } });
+});
+test('economy: a failing source is not asked again at once', async () => {
+  const f = mock.method(globalThis, 'fetch', sources({ gold: true, fred: true })), r = await get('/api/economy', ALL);
+  assert.deepEqual(await r.json(), {});
+  const n = f.mock.callCount();
+  await get('/api/economy', ALL);
+  assert.equal(f.mock.callCount(), n);
+});
+test('economy: old readings are refused', async () => {
+  mock.method(globalThis, 'fetch', async url => String(url).includes('stlouisfed') ? reply({ observations: [{ value: '5', date: '2020-01-01' }] }) : reply({ spot_usd_oz: 3580, price_as_of: '2020-01-01T00:00:00Z' }));
+  assert.deepEqual(await (await get('/api/economy', ALL)).json(), {});
+});
+test('status says what is wrong without giving a key away', async () => {
+  mock.method(globalThis, 'fetch', sources());
+  assert.deepEqual(await (await get('/api/status', ALL)).json(), { news: 'working', gold: 'working', economy: 'working' });
+  assert.deepEqual(await (await get('/api/status', {})).json(), { news: 'FINNHUB_KEY is missing', gold: 'working', economy: 'FRED_KEY is missing' });
+  mock.restoreAll(); mock.method(console, 'error', () => {});
+  mock.method(globalThis, 'fetch', sources({ fred: true, gold: true }));
+  assert.equal(await (await get('/api/status', ALL)).text(), '{"news":"working","gold":"XAUS answered 429","economy":"FRED answered 400"}');
 });

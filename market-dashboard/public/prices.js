@@ -5,6 +5,7 @@
 //   - Each quote carries the time of its last trade, and that must be a recent weekday.
 //   - A number that is missing or out of range keeps the older one, and the screen says which those are.
 //   - A reading from the middle of a day never replaces that day's close.
+// Gold, oil and the economic readings arrive separately, from /api/economy (fromEconomy, near the end).
 // Nothing here touches the screen.
 //
 // The market data:
@@ -167,5 +168,30 @@ const Prices = (() => {
     return { market: changed ? n : null, brief, error: '' };
   }
 
-  return { fromSheet, isNewer, short };
+  // ---------- gold, oil and the economy ----------
+  const asDate = text => new Date(String(text) + 'T12:00:00Z');
+  const month = d => d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+  const dayName = d => d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
+  const QUARTER = ['First', 'Second', 'Third', 'Fourth'];
+  const from = (x, unit = '') => !num(x.was) || x.was.toFixed(1) === x.value.toFixed(1) ? 'Unchanged' : `${x.value > x.was ? 'Up' : 'Down'} from ${pc1(x.was)}${unit}`;
+  const pc1 = x => (x < 0 ? '−' : '') + Math.abs(x).toFixed(1);
+  const daily = x => num(x.was) && x.was > 0 ? onTheDay((x.value / x.was - 1) * 100) : '';
+  // Each reading as [value, short note]. The note says what period it is for.
+  const WORDS = {
+    gold: x => ['$' + Math.round(x.value).toLocaleString('en-US'), daily(x) || 'Spot price'],
+    oil: x => ['$' + x.value.toFixed(2), `${daily(x) ? daily(x).replace(' on the day', '') + ', ' : ''}${dayName(asDate(x.date))}`],
+    pce: x => [pc1(x.value) + '%', `${from(x, '%')}, ${month(asDate(x.date))}`],
+    gdp: x => [pc1(x.value) + '%', `${QUARTER[Math.floor(asDate(x.date).getUTCMonth() / 3)]} quarter, annual rate`],
+    ffr: x => [`${x.low.toFixed(2)}–${x.high.toFixed(2)}%`, 'Target range, ' + dayName(asDate(x.date))],
+    jobs: x => [Math.round(x.value).toLocaleString('en-US'), 'Week ending ' + dayName(asDate(x.date))]
+  };
+  // Works the answer of /api/economy into a copy of the market data, or returns null if nothing in it was usable.
+  function fromEconomy(market, v) {
+    const n = JSON.parse(JSON.stringify(market)), answers = {};
+    for (const k in WORDS) { const x = v?.[k]; if (x && !isNaN(asDate(x.date)) && (k === 'ffr' ? num(x.low) && num(x.high) : num(x.value))) answers[k] = WORDS[k](x); }
+    for (const m of n.macro) m[1] = SEED.macro.find(s => s[0] === m[0])?.[1] ?? m[1];      // prices saved by an earlier version may hold older names
+    return takeRows(n.macro, answers, macroRow) ? n : null;
+  }
+
+  return { fromSheet, fromEconomy, isNewer, short };
 })();

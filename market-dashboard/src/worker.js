@@ -1,7 +1,8 @@
 // The server. Cloudflare serves everything in public/ by itself; this code runs only for /api/ addresses.
 //   /api/prices   the price sheet
 //   /api/news     recent headlines for one topic, such as /api/news?topic=XLK
-//   /api/status   whether the headlines are working, and why not
+//   /api/economy  gold, oil and the main US economic readings
+//   /api/status   whether each outside source is working, and why not
 //
 // GET /api/prices returns { values, readAt }: the cells of the price sheet, as rows of text. The page checks
 // the numbers (public/prices.js). To read another sheet, share it as "Anyone with the link, Viewer" and change SHEET,
@@ -123,19 +124,72 @@ async function news(topic, env) {
   }
 }
 
-// In words, for whoever looks after the site. It never includes the key.
+// ---------- gold, oil and the economy ----------
+// GET /api/economy returns { gold, oil, pce, gdp, ffr, jobs }, each { value, was, date } or missing if it can't be had.
+// `was` is the reading before it. Gold comes from XAUS, which needs no key. The rest come from FRED, the St. Louis
+// Fed's public data service, whose key is the secret FRED_KEY.
+const SERIES = {                                    // FRED's name for it, how to ask, and the age in days at which it is too old to show
+  oil: ['DCOILWTICO', '', 21], pce: ['PCEPILFE', '&units=pc1', 130], gdp: ['A191RL1Q225SBEA', '', 230],
+  jobs: ['ICSA', '', 28], ffrHigh: ['DFEDTARU', '', 14], ffrLow: ['DFEDTARL', '', 14]
+};
+const held = {};                                    // by reading: { value, at, tried }
+// The reading if it was taken under `seconds` ago, else a new one. If that fails, the old one, for up to a week, and
+// another try after half as long.
+async function keep(name, seconds, take) {
+  const h = held[name] = held[name] || { value: null, at: 0, tried: 0 };
+  if (Date.now() - Math.max(h.at, h.tried - seconds * 500) < seconds * 1000) return h.value;
+  try { h.value = await take(); h.at = Date.now(); }
+  catch (e) { console.error('Economy:', name, e.message); if (Date.now() - h.at > WEEK) h.value = null; h.tried = Date.now(); }
+  return h.value;
+}
+async function getJSON(who, address, seconds) {
+  const reply = await fetch(address, { cf: { cacheTtl: seconds, cacheEverything: true }, signal: AbortSignal.timeout(12000) });
+  if (!reply.ok) throw new Error(`${who} answered ${reply.status}`);
+  return reply.json();
+}
+async function gold() {
+  const [now, past] = await Promise.all([getJSON('XAUS', 'https://xaus.com/api/v1/spot', 60), getJSON('XAUS', 'https://xaus.com/api/v1/history?days=30&compact=1', 3600).catch(() => null)]);
+  const value = Number(now?.spot_usd_oz), at = Date.parse(now?.price_as_of || now?.updated_at);
+  if (!(value > 0) || !(Date.now() - at < 5 * 864e5)) throw new Error('XAUS gave no recent price');
+  const date = new Date(at).toISOString().slice(0, 10), today = past?.trading_day || date;
+  const before = (Array.isArray(past?.points) ? past.points : []).filter(p => p?.d < today && Number(p.c) > 0).sort((a, b) => a.d < b.d ? 1 : -1)[0];
+  return { value, was: before ? Number(before.c) : null, date };
+}
+async function fred(name, key) {
+  const [id, more, days] = SERIES[name];
+  const v = await getJSON('FRED', `https://api.stlouisfed.org/fred/series/observations?series_id=${id}${more}&sort_order=desc&limit=12&file_type=json&api_key=${key}`, 3600);
+  const seen = (v?.observations || []).map(o => ({ value: parseFloat(o.value), date: o.date })).filter(o => Number.isFinite(o.value) && Number.isFinite(Date.parse(o.date)));
+  if (!seen.length || Date.now() - Date.parse(seen[0].date) > days * 864e5) throw new Error('FRED gave no recent reading');
+  return { value: seen[0].value, was: seen[1]?.value ?? null, date: seen[0].date };
+}
+async function economy(env) {
+  const key = env.FRED_KEY?.trim(), names = key ? Object.keys(SERIES) : [];
+  const [g, ...rest] = await Promise.all([keep('gold', 300, gold), ...names.map(n => keep(n, 3600, () => fred(n, key)))]);
+  const got = Object.fromEntries(names.map((n, k) => [n, rest[k]])), out = { gold: g, oil: got.oil, pce: got.pce, gdp: got.gdp, jobs: got.jobs };
+  if (got.ffrHigh && got.ffrLow) out.ffr = { low: got.ffrLow.value, high: got.ffrHigh.value, date: got.ffrHigh.date };
+  for (const k in out) if (!out[k]) delete out[k];
+  return json(out, 200, 'public, max-age=120');
+}
+
+// ---------- status ----------
+// In words, for whoever looks after the site. It never includes a key.
 async function status(env) {
-  if (!env.FINNHUB_KEY?.trim()) return json({ news: 'FINNHUB_KEY is missing' });
-  try { return json({ news: 'working', stories: (await gather('XLK', env.FINNHUB_KEY.trim())).length }); }
-  catch (e) { return json({ news: e.name === 'TimeoutError' ? 'Finnhub took too long' : /^Finnhub answered/.test(e.message) ? e.message : 'Finnhub could not be reached' }); }
+  const say = async (key, name, run) => {
+    if (name && !key) return name + ' is missing';
+    try { await run(key); return 'working'; }
+    catch (e) { return e.name === 'TimeoutError' ? 'took too long to answer' : /^(Finnhub|XAUS|FRED) (answered|gave)/.test(e.message) ? e.message : 'could not be reached'; }
+  };
+  const [news, goldPrice, fredData] = await Promise.all([say(env.FINNHUB_KEY?.trim(), 'FINNHUB_KEY', k => gather('XLK', k)), say('', '', gold), say(env.FRED_KEY?.trim(), 'FRED_KEY', k => fred('jobs', k))]);
+  return json({ news, gold: goldPrice, economy: fredData });
 }
 
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
-    if (!['/api/prices', '/api/news', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
+    if (!['/api/prices', '/api/news', '/api/economy', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
     if (request.method !== 'GET') return json({ error: 'Use GET' }, 405);
     if (pathname === '/api/status') return status(env);
+    if (pathname === '/api/economy') return economy(env);
     return pathname === '/api/news' ? news(searchParams.get('topic') || '', env) : prices(env);
   }
 };

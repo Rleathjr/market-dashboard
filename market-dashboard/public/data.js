@@ -1,4 +1,4 @@
-// Starting data. SEED is what shows until the first price update arrives. Economic readings are set by hand here.
+// Starting data. SEED is what shows until the first price update arrives.
 const SECT={XLK:'Technology',XLF:'Financials',XLE:'Energy',XLV:'Health Care',XLY:'Consumer Discretionary',XLP:'Consumer Staples',XLI:'Industrials',XLU:'Utilities',XLB:'Materials',XLRE:'Real Estate',XLC:'Communication Services',SPY:'S&P 500'};
 const IDS=Object.keys(SECT);
 const SEED={
@@ -34,17 +34,16 @@ const SEED={
     ["hsi","Hang Seng","22,773.48",0.22,"2026-12-31"]
   ],
   macro: [
-    ["pce","Core PCE Inflation","3.4%","Up from 3.3%, year on year"],
+    ["pce","Core PCE Inflation","3.4%","As of December 28, 2026"],
     ["gdp","GDP Growth","4.3%","Third quarter, annual rate"],
     ["ffr","Fed Funds Range","4.00–4.25%","Raised twice in 2026"],
     ["ust","10-Year Treasury","5.20%","Up 14 basis points on the day"],
     ["jobs","Jobless Claims","181,000","Weekly filings, as of December 28, 2026"],
     ["vix","VIX","17.69","Up 5.2% on the day"],
     ["oil","WTI Crude Oil","$79.89","As of December 28, 2026"],
-    ["gold","Gold Futures","$3,608","As of December 28, 2026"],
+    ["gold","Gold","$3,608","As of December 28, 2026"],
     ["dxy","Dollar Index","107.48","Up 0.5% on the day"]
-  ],
-  readingsAsOf: "December 28, 2026"
+  ]
 };
 const U={g:['Global Macro Week in Review','https://analysisofficial.substack.com/p/global-macro-week-in-review-dec-2125'],k:['Financial Frontier','https://kellyabbott1.substack.com/p/financial-frontier-daily-2026-12-24'],n:['Newsquawk','https://www.newsquawk.com/headlines/daily-us-opening-news---24th-december-2026']};
 // ---- Model portfolio inputs. Holding order everywhere: 11 stock sectors, then Treasuries, gold, cash.

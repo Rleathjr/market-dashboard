@@ -95,16 +95,31 @@ const App = (() => {
     fetching = true; $('refresh').disabled = true;
     lastRead = Date.now();
     say('Getting prices…');
+    refreshEconomy();
     try {
       const reply = await fetch('/api/prices', { signal: AbortSignal.timeout(2e4) });
       if (!reply.ok) throw new Error('feed ' + reply.status);
-      const r = Prices.fromSheet(state.market, (await reply.json()).values);
+      const { values } = await reply.json();         // awaited first, so state.market is read only once nothing else can change it
+      const r = Prices.fromSheet(state.market, values);
       if (r.error) throw new Error(r.error);
       const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), brief = r.brief.join(', ');
       if (r.market) { setMarket(r.market); save('market', r.market); say(`Updated ${at}. ${brief[0].toUpperCase() + brief.slice(1)}.`); }
       else say(`Nothing newer at ${at}.`);
     } catch { say('Prices couldn’t be updated just now. The last good ones are still shown.'); }
     fetching = false; $('refresh').disabled = false;
+  }
+  // Gold, oil and the economic readings change slowly, so they are fetched at most every half hour. If they can't be
+  // had, the older ones stay, each with its own date.
+  let lastEconomy = 0;
+  async function refreshEconomy() {
+    if (Date.now() - lastEconomy < 18e5) return;
+    lastEconomy = Date.now();
+    try {
+      const reply = await fetch('/api/economy', { signal: AbortSignal.timeout(2e4) });
+      if (!reply.ok) throw new Error('economy ' + reply.status);
+      const readings = await reply.json(), m = Prices.fromEconomy(state.market, readings);
+      if (m) { setMarket(m); save('market', m); }
+    } catch { lastEconomy = 0; }
   }
   function maybeRefresh() {
     if (!document.hidden && $('auto').value === 'on' && Date.now() - lastRead >= FIVE_MINUTES) refresh();

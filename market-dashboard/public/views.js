@@ -106,7 +106,7 @@
       const dayOf = w => w[4] && usDay && w[4] !== usDay ? ` (${Prices.short(new Date(w[4] + 'T12:00:00Z'))})` : '';
       $('world').innerHTML = M.world.map(w => `<div class="wrow num"><span><b>${esc(w[1])}${dayOf(w)}</b><br><span class="note">${esc(w[2])}</span></span><span class="pill" style="${fill(w[3], 2)}">${chg(w[3])}</span></div>`).join('');
       newsPanel($('worldNews'), 'WORLD', 'World Economy News');
-      $('ecoNote').innerHTML = `US indexes as of ${esc(M.worldAsOf)}. A date beside another index is the day of its latest reading. Indexes, the 10-year yield, the VIX and the dollar come from Google Finance. The other readings are as of ${esc(M.readingsAsOf)}.`;
+      $('ecoNote').innerHTML = `US indexes as of ${esc(M.worldAsOf)}. A date beside another index is the day of its latest reading. Indexes, the 10-year yield, the VIX and the dollar come from ${link('https://www.google.com/finance/', 'Google Finance')}, gold from ${link('https://xaus.com', 'XAUS')}, and oil and the economic readings from ${link('https://fred.stlouisfed.org', 'FRED')}.<br><br>This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis. By using it, you agree to the ${link('https://fred.stlouisfed.org/docs/api/terms_of_use.html', 'FRED® API Terms of Use')}.`;
     }
   });
 

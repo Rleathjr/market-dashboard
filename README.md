@@ -27,6 +27,10 @@ The project is in the `market-dashboard` folder, and `wrangler.jsonc` beside thi
 
 **News:** headlines come from [Finnhub](https://finnhub.io). Get a free key and add it in Cloudflare under Settings → Variables and Secrets, as a Secret named `FINNHUB_KEY`. Without it, the panels show links to news sites.
 
+**Oil and the economy:** these come from [FRED](https://fred.stlouisfed.org). Get a free key at fredaccount.stlouisfed.org and add it the same way, named `FRED_KEY`. Gold comes from [XAUS](https://xaus.com) and needs no key.
+
+Open `/api/status` on the live site to see whether each source is working.
+
 To use your own prices, copy the sheet, share it as "Anyone with the link, Viewer", and put its address in `market-dashboard/src/worker.js`.
 
 ## Run It Locally
@@ -39,6 +43,7 @@ cd market-dashboard && npm test
 ## Good To Know
 
 - Google Finance prices can lag by up to 20 minutes. Period changes leave out dividends.
-- Oil, gold and the economic releases are set by hand in `public/data.js`, with their date.
+- Oil is the daily spot price, which the Energy Information Administration publishes about once a week.
+- This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.
 - Google supplies this data for information only and limits professional use. See its [GOOGLEFINANCE notes](https://support.google.com/docs/answer/3093281).
 - For learning, not investment advice.
