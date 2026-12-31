@@ -2,6 +2,8 @@
 //   /api/prices   the price sheet
 //   /api/news     recent headlines for one topic, such as /api/news?topic=XLK
 //   /api/economy  gold, oil and the main US economic readings
+//   /api/assets   prices for one group of assets, such as /api/assets?group=crypto
+//   /api/history  the past of one economic reading and how it was revised, such as /api/history?id=gdp
 //   /api/status   whether each outside source is working, and why not
 //
 // GET /api/prices returns { values, readAt }: the cells of the price sheet, as rows of text. The page checks
@@ -130,7 +132,7 @@ async function news(topic, env) {
 // Fed's public data service, whose key is the secret FRED_KEY.
 const SERIES = {                                    // FRED's name for it, how to ask, and the age in days at which it is too old to show
   oil: ['DCOILWTICO', '', 21], pce: ['PCEPILFE', '&units=pc1', 130], gdp: ['A191RL1Q225SBEA', '', 230],
-  jobs: ['ICSA', '', 28], ffrHigh: ['DFEDTARU', '', 14], ffrLow: ['DFEDTARL', '', 14]
+  brent: ['DCOILBRENTEU', '', 21], gas: ['DHHNGSP', '', 21], jobs: ['ICSA', '', 28], ffrHigh: ['DFEDTARU', '', 14], ffrLow: ['DFEDTARL', '', 14]
 };
 const held = {};                                    // by reading: { value, at, tried }
 // The reading if it was taken under `seconds` ago, else a new one. If that fails, the old one, for up to a week, and
@@ -142,8 +144,8 @@ async function keep(name, seconds, take) {
   catch (e) { console.error('Economy:', name, e.message); if (Date.now() - h.at > WEEK) h.value = null; h.tried = Date.now(); }
   return h.value;
 }
-async function getJSON(who, address, seconds) {
-  const reply = await fetch(address, { cf: { cacheTtl: seconds, cacheEverything: true }, signal: AbortSignal.timeout(12000) });
+async function getJSON(who, address, seconds, headers = {}) {
+  const reply = await fetch(address, { headers: { 'User-Agent': 'market-dashboard', ...headers }, cf: { cacheTtl: seconds, cacheEverything: true }, signal: AbortSignal.timeout(12000) });
   if (!reply.ok) throw new Error(`${who} answered ${reply.status}`);
   return reply.json();
 }
@@ -155,20 +157,116 @@ async function gold() {
   const before = (Array.isArray(past?.points) ? past.points : []).filter(p => p?.d < today && Number(p.c) > 0).sort((a, b) => a.d < b.d ? 1 : -1)[0];
   return { value, was: before ? Number(before.c) : null, date };
 }
+// Observations of a FRED series, leaving out days without a value.
+async function observations(id, more, key) {
+  const v = await getJSON('FRED', `https://api.stlouisfed.org/fred/series/observations?series_id=${id}${more}&file_type=json&api_key=${key}`, 3600);
+  return (v?.observations || []).map(o => ({ value: parseFloat(o.value), date: o.date, from: o.realtime_start, to: o.realtime_end })).filter(o => Number.isFinite(o.value) && Number.isFinite(Date.parse(o.date)));
+}
 async function fred(name, key) {
-  const [id, more, days] = SERIES[name];
-  const v = await getJSON('FRED', `https://api.stlouisfed.org/fred/series/observations?series_id=${id}${more}&sort_order=desc&limit=12&file_type=json&api_key=${key}`, 3600);
-  const seen = (v?.observations || []).map(o => ({ value: parseFloat(o.value), date: o.date })).filter(o => Number.isFinite(o.value) && Number.isFinite(Date.parse(o.date)));
+  const [id, more, days] = SERIES[name] || [name, '', 14];
+  const seen = await observations(id, `${more}&sort_order=desc&limit=30`, key);
   if (!seen.length || Date.now() - Date.parse(seen[0].date) > days * 864e5) throw new Error('FRED gave no recent reading');
-  return { value: seen[0].value, was: seen[1]?.value ?? null, date: seen[0].date };
+  return { value: seen[0].value, was: seen[1]?.value ?? null, month: seen[21]?.value ?? null, date: seen[0].date };
 }
 async function economy(env) {
-  const key = env.FRED_KEY?.trim(), names = key ? Object.keys(SERIES) : [];
+  const key = env.FRED_KEY?.trim(), names = key ? ['oil', 'pce', 'gdp', 'jobs', 'ffrHigh', 'ffrLow'] : [];
   const [g, ...rest] = await Promise.all([keep('gold', 300, gold), ...names.map(n => keep(n, 3600, () => fred(n, key)))]);
   const got = Object.fromEntries(names.map((n, k) => [n, rest[k]])), out = { gold: g, oil: got.oil, pce: got.pce, gdp: got.gdp, jobs: got.jobs };
   if (got.ffrHigh && got.ffrLow) out.ffr = { low: got.ffrLow.value, high: got.ffrHigh.value, date: got.ffrHigh.date };
-  for (const k in out) if (!out[k]) delete out[k];
+  for (const k in out) { if (!out[k]) delete out[k]; else { const { month, ...rest } = out[k]; out[k] = rest; } }
   return json(out, 200, 'public, max-age=120');
+}
+
+// ---------- assets ----------
+// GET /api/assets?group=rates returns { items: [{ id, value, was, month, date }] }. For rates `was` and `month` are the
+// readings a day and a month earlier. For prices `was` is the last close, or the price a day ago for crypto, which
+// never closes. An item whose source fails is left out.
+const RATES = ['DGS3MO', 'DGS1', 'DGS2', 'DGS5', 'DGS10', 'DGS30', 'DFF', 'SOFR', 'DPRIME', 'T10Y2Y', 'DFII10', 'T10YIE'];
+const FUNDS = { bonds: ['SHY', 'IEF', 'TLT', 'TIP', 'LQD', 'HYG', 'MUB', 'EMB'], commodities: ['CPER', 'CORN', 'WEAT', 'SOYB'], privates: ['PSP', 'GPZ', 'BIZD', 'BX', 'KKR', 'APO'] };
+const COINS = ['BTC', 'ETH', 'SOL', 'XRP', 'ADA', 'DOGE'];
+const isoDay = t => new Date(t).toISOString().slice(0, 10);
+
+async function quote(symbol, key) {
+  const q = await getJSON('Finnhub', 'https://finnhub.io/api/v1/quote?symbol=' + symbol, 300, { 'X-Finnhub-Token': key });
+  if (!(q?.c > 0) || !(Date.now() - q.t * 1000 < WEEK)) throw new Error('Finnhub gave no recent price for ' + symbol);
+  return { value: q.c, was: q.pc > 0 ? q.pc : null, date: isoDay(q.t * 1000) };
+}
+async function coin(symbol) {
+  const s = await getJSON('Coinbase', `https://api.exchange.coinbase.com/products/${symbol}-USD/stats`, 60), value = Number(s?.last), was = Number(s?.open);
+  if (!(value > 0)) throw new Error('Coinbase gave no price for ' + symbol);
+  return { value, was: was > 0 ? was : null, date: isoDay(Date.now()) };
+}
+async function silver() {
+  const s = await getJSON('XAUS', 'https://xaus.com/api/v1/spot', 60), value = Number(s?.silver_usd_oz), at = Date.parse(s?.price_as_of || s?.updated_at);
+  if (!(value > 0) || !(Date.now() - at < 5 * 864e5)) throw new Error('XAUS gave no recent silver price');
+  return { value, was: null, date: isoDay(at) };
+}
+async function assets(group, env) {
+  const fredKey = env.FRED_KEY?.trim(), finnhubKey = env.FINNHUB_KEY?.trim();
+  const series = (name, id = name) => fredKey ? [[name, () => keep(id, 3600, () => fred(id, fredKey))]] : [];
+  const funds = list => finnhubKey ? list.map(s => [s, () => keep(s, 300, () => quote(s, finnhubKey))]) : [];
+  const asks = {
+    rates: () => RATES.flatMap(id => series(id)),
+    bonds: () => funds(FUNDS.bonds),
+    commodities: () => [['gold', () => keep('gold', 300, gold)], ['silver', () => keep('silver', 300, silver)], ...series('oil'), ...series('brent'), ...series('gas'), ...funds(FUNDS.commodities)],
+    crypto: () => COINS.map(c => [c, () => keep(c, 60, () => coin(c))]),
+    privates: () => funds(FUNDS.privates)
+  };
+  if (!Object.hasOwn(asks, group)) return json({ error: 'Unknown group' }, 400);
+  const items = (await Promise.all(asks[group]().map(async ([id, ask]) => ({ id, ...(await ask()) })))).filter(x => x.value != null);
+  return json({ items }, 200, 'public, max-age=60');
+}
+
+// ---------- history and revisions ----------
+// GET /api/history?id=gdp returns { points: [[date, value], …], revisions: [{ date, steps: [[reported on, value], …] }] }.
+// The first step is the number as first published and the last is how it stands now. Only readings that are
+// revised have revisions. FRED keeps every past version of a series, each with the dates between which it held.
+const PAST = {                                      // FRED's name, how to ask for it, and the days of history
+  gdp: ['A191RL1Q225SBEA', '', 1900], pce: ['PCEPILFE', '&units=pc1', 1130], jobs: ['ICSA', '', 370],
+  ffr: ['DFEDTARU', '&frequency=m&aggregation_method=eop', 1900], ust: ['DGS10', '&frequency=m', 1900], oil: ['DCOILWTICO', '&frequency=m', 1900], gold: null
+};
+const REVISED = { gdp: 800, pce: 330, jobs: 75 };   // days of readings whose revisions are shown
+const yearBefore = date => (+date.slice(0, 4) - 1) + date.slice(4);
+export function steps(rows, since, yearly, digits) {
+  const byDate = {};
+  for (const r of rows) (byDate[r.date] = byDate[r.date] || []).push(r);
+  const asOf = (date, on) => byDate[date]?.find(r => r.from <= on && on <= r.to)?.value;
+  return Object.keys(byDate).filter(d => d >= since).sort().map(date => {
+    const first = byDate[date].reduce((a, r) => r.from < a ? r.from : a, '9999'), before = yearly ? byDate[yearBefore(date)] || [] : [];
+    const dates = [...new Set([...byDate[date], ...before].map(r => r.from))].filter(d => d >= first).sort(), out = [];
+    for (const on of dates) {
+      const now = asOf(date, on), then = yearly ? asOf(yearBefore(date), on) : 1;
+      if (now == null || then == null) continue;
+      const value = +(yearly ? (now / then - 1) * 100 : now).toFixed(digits);
+      if (!out.length || out.at(-1)[1] !== value) out.push([on, value]);
+    }
+    return { date, steps: out };
+  }).filter(r => r.steps.length);
+}
+async function past(id, env) {
+  if (!Object.hasOwn(PAST, id)) return json({ error: 'Unknown reading' }, 400);
+  if (id === 'gold') {
+    const points = await keep('past:gold', 3600, async () => {
+      const v = await getJSON('XAUS', 'https://xaus.com/api/v1/history?days=370&compact=1', 3600), list = (v?.points || []).filter(p => p?.d && Number(p.c) > 0).map(p => [p.d, Number(p.c)]);
+      if (list.length < 2) throw new Error('XAUS gave no history');
+      return list;
+    });
+    return points ? json({ points, revisions: [] }, 200, 'public, max-age=600') : json({ error: 'History is unavailable right now' }, 502);
+  }
+  const key = env.FRED_KEY?.trim();
+  if (!key) return json({ error: 'FRED_KEY is missing' }, 503);
+  const [series, more, days] = PAST[id];
+  const points = await keep('past:' + id, 3600, async () => {
+    const list = await observations(series, `${more}&observation_start=${isoDay(Date.now() - days * 864e5)}`, key);
+    if (list.length < 2) throw new Error('FRED gave no history');
+    return list.map(o => [o.date, o.value]);
+  });
+  const revisions = !REVISED[id] ? [] : await keep('revisions:' + id, 6 * 3600, async () => {
+    // Versions are asked for from the start of the window on, so the first version seen of each reading in it is the first published.
+    const since = isoDay(Date.now() - REVISED[id] * 864e5), yearly = id === 'pce';
+    return steps(await observations(series, `&realtime_start=${since}&realtime_end=9999-12-31&observation_start=${yearly ? isoDay(Date.parse(since) - 400 * 864e5) : since}`, key), since, yearly, id === 'jobs' ? 0 : 1);
+  });
+  return points ? json({ points, revisions: revisions || [] }, 200, 'public, max-age=600') : json({ error: 'History is unavailable right now' }, 502);
 }
 
 // ---------- status ----------
@@ -177,19 +275,21 @@ async function status(env) {
   const say = async (key, name, run) => {
     if (name && !key) return name + ' is missing';
     try { await run(key); return 'working'; }
-    catch (e) { return e.name === 'TimeoutError' ? 'took too long to answer' : /^(Finnhub|XAUS|FRED) (answered|gave)/.test(e.message) ? e.message : 'could not be reached'; }
+    catch (e) { return e.name === 'TimeoutError' ? 'took too long to answer' : /^(Finnhub|XAUS|FRED|Coinbase) (answered|gave)/.test(e.message) ? e.message : 'could not be reached'; }
   };
-  const [news, goldPrice, fredData] = await Promise.all([say(env.FINNHUB_KEY?.trim(), 'FINNHUB_KEY', k => gather('XLK', k)), say('', '', gold), say(env.FRED_KEY?.trim(), 'FRED_KEY', k => fred('jobs', k))]);
-  return json({ news, gold: goldPrice, economy: fredData });
+  const [news, goldPrice, fredData, funds, crypto] = await Promise.all([say(env.FINNHUB_KEY?.trim(), 'FINNHUB_KEY', k => gather('XLK', k)), say('', '', gold), say(env.FRED_KEY?.trim(), 'FRED_KEY', k => fred('jobs', k)), say(env.FINNHUB_KEY?.trim(), 'FINNHUB_KEY', k => quote('TLT', k)), say('', '', () => coin('BTC'))]);
+  return json({ news, gold: goldPrice, economy: fredData, funds, crypto });
 }
 
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
-    if (!['/api/prices', '/api/news', '/api/economy', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
+    if (!['/api/prices', '/api/news', '/api/economy', '/api/assets', '/api/history', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
     if (request.method !== 'GET') return json({ error: 'Use GET' }, 405);
     if (pathname === '/api/status') return status(env);
     if (pathname === '/api/economy') return economy(env);
+    if (pathname === '/api/assets') return assets(searchParams.get('group') || '', env);
+    if (pathname === '/api/history') return past(searchParams.get('id') || '', env);
     return pathname === '/api/news' ? news(searchParams.get('topic') || '', env) : prices(env);
   }
 };

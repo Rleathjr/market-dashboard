@@ -1,3 +1,4 @@
+import { steps } from '../src/worker.js';
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -84,9 +85,11 @@ const ago = days => new Date(NOW - days * 864e5).toISOString().slice(0, 10);
 const FRED = { ICSA: [['181000', 5], ['183000', 12]], PCEPILFE: [['3.41', 40], ['3.33', 70]], A191RL1Q225SBEA: [['4.3', 92]], DFEDTARU: [['4.25', 0]], DFEDTARL: [['4.00', 0]], DCOILWTICO: [['.', 1], ['80.90', 2], ['82.42', 3]] };
 const sources = (broken = {}) => async url => {
   url = String(url);
-  if (url.includes('/v1/spot')) return broken.gold ? new Response('', { status: 429 }) : reply({ spot_usd_oz: 3580.7, price_as_of: new Date(NOW).toISOString() });
+  if (url.includes('/v1/spot')) return broken.gold ? new Response('', { status: 429 }) : reply({ spot_usd_oz: 3580.7, silver_usd_oz: 42.4, price_as_of: new Date(NOW).toISOString() });
   if (url.includes('/v1/history')) return broken.history ? new Response('', { status: 500 }) : reply({ trading_day: ago(0), points: [{ d: ago(1), c: 3600 }, { d: ago(0), c: 3580 }, { d: ago(2), c: 3500 }] });
-  if (url.includes('stlouisfed')) return broken.fred ? new Response('', { status: 400 }) : reply({ observations: FRED[new URL(url).searchParams.get('series_id')].map(([value, d]) => ({ value, date: ago(d) })) });
+  if (url.includes('stlouisfed')) return broken.fred ? new Response('', { status: 400 }) : reply({ observations: (FRED[new URL(url).searchParams.get('series_id')] || [['5.2', 1], ['5.1', 2]]).map(([value, d]) => ({ value, date: ago(d) })) });
+  if (url.includes('/quote?')) return broken.quote ? new Response('', { status: 429 }) : reply({ c: 91.5, pc: 91, t: NOW / 1000 });
+  if (url.includes('coinbase')) return url.includes('ADA') ? new Response('', { status: 404 }) : reply({ open: '100', last: '103' });
   return reply([one('Nvidia story', 1)]);
 };
 const ALL = { FINNHUB_KEY: 'secret-key', FRED_KEY: 'fred-key' };
@@ -118,9 +121,42 @@ test('economy: old readings are refused', async () => {
 });
 test('status says what is wrong without giving a key away', async () => {
   mock.method(globalThis, 'fetch', sources());
-  assert.deepEqual(await (await get('/api/status', ALL)).json(), { news: 'working', gold: 'working', economy: 'working' });
-  assert.deepEqual(await (await get('/api/status', {})).json(), { news: 'FINNHUB_KEY is missing', gold: 'working', economy: 'FRED_KEY is missing' });
+  assert.deepEqual(await (await get('/api/status', ALL)).json(), { news: 'working', gold: 'working', economy: 'working', funds: 'working', crypto: 'working' });
+  assert.deepEqual(await (await get('/api/status', {})).json(), { news: 'FINNHUB_KEY is missing', gold: 'working', economy: 'FRED_KEY is missing', funds: 'FINNHUB_KEY is missing', crypto: 'working' });
   mock.restoreAll(); mock.method(console, 'error', () => {});
-  mock.method(globalThis, 'fetch', sources({ fred: true, gold: true }));
-  assert.equal(await (await get('/api/status', ALL)).text(), '{"news":"working","gold":"XAUS answered 429","economy":"FRED answered 400"}');
+  mock.method(globalThis, 'fetch', sources({ fred: true, gold: true, quote: true }));
+  assert.equal(await (await get('/api/status', ALL)).text(), '{"news":"working","gold":"XAUS answered 429","economy":"FRED answered 400","funds":"Finnhub answered 429","crypto":"working"}');
+});
+test('assets: each group, leaving out what fails', async () => {
+  mock.method(globalThis, 'fetch', sources());
+  const list = async g => (await (await get('/api/assets?group=' + g, ALL)).json()).items;
+  const rates = await list('rates');
+  assert.equal(rates.length, 12); assert.deepEqual([rates[0].id, rates[0].value, rates[0].was], ['DGS3MO', 5.2, 5.1]);
+  assert.deepEqual((await list('crypto')).map(x => x.id), ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE']);
+  assert.equal((await list('bonds')).length, 8);
+  assert.deepEqual((await list('commodities')).map(x => x.id), ['gold', 'silver', 'oil', 'brent', 'gas', 'CPER', 'CORN', 'WEAT', 'SOYB']);
+  assert.equal((await list('privates')).length, 6);
+  assert.equal((await get('/api/assets?group=constructor', ALL)).status, 400);
+});
+test('assets: without keys, the groups that need none still work', async () => {
+  mock.method(globalThis, 'fetch', sources());
+  assert.deepEqual((await (await get('/api/assets?group=bonds', {})).json()).items, []);
+  assert.deepEqual((await (await get('/api/assets?group=commodities', {})).json()).items.map(x => x.id), ['gold', 'silver']);
+});
+test('revisions: every published version in order, without repeats', () => {
+  const row = (date, value, from, to = '9999-12-31') => ({ date, value, from, to });
+  assert.deepEqual(steps([row('2026-07-01', 3.8, '2026-10-29', '2026-11-24'), row('2026-07-01', 3.8, '2026-11-25', '2026-12-22'), row('2026-07-01', 4.3, '2026-12-23'), row('2026-04-01', 9, '2026-10-01')], '2026-07-01', false, 1),
+    [{ date: '2026-07-01', steps: [['2026-10-29', 3.8], ['2026-12-23', 4.3]] }]);
+  // a yearly change moves when the year-ago level is revised, even if this year's is not
+  assert.deepEqual(steps([row('2025-11-01', 100, '2026-01-01', '2026-12-30'), row('2025-11-01', 101, '2026-12-31'), row('2026-11-01', 104, '2026-12-23')], '2026-06-01', true, 1),
+    [{ date: '2026-11-01', steps: [['2026-12-23', 4], ['2026-12-31', 3]] }]);
+});
+test('history: points and revisions, and calm refusals', async () => {
+  const f = mock.method(globalThis, 'fetch', sources());
+  const v = await (await get('/api/history?id=ust', ALL)).json();
+  assert.equal(v.points.length, 2); assert.deepEqual(v.revisions, []);
+  assert.equal((await (await get('/api/history?id=gold', {})).json()).points.length, 3);
+  assert.equal((await get('/api/history?id=gdp', {})).status, 503);
+  assert.equal((await get('/api/history?id=nope', ALL)).status, 400);
+  assert.ok(f.mock.callCount() > 0);
 });

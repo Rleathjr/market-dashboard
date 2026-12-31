@@ -5,7 +5,7 @@
 // once on the next frame. Other screens draw from the same state when they are opened. The model and the
 // simulation are cached inside Engine, so redrawing never repeats a calculation whose inputs are unchanged.
 const App = (() => {
-  const TITLES = { overview: 'Overview', markets: 'Sectors', economy: 'Economy', portfolio: 'Portfolio', lab: 'Lab', base: 'Base Rates', topic: 'Learn' };
+  const TITLES = { overview: 'Overview', markets: 'Sectors', assets: 'Assets', economy: 'Economy', portfolio: 'Portfolio', lab: 'Lab', base: 'Base Rates', topic: 'Learn' };
   const views = {};
   const newPortfolio = () => ({ v: 2, preset: 'bal', hz: 1, w: [...PRE.bal], p: REG.map(r => r.p), sh: SC.map(s => s.sh), lv: {}, e: EV.map(e => e.p) });
   const firstSector = SECT[store.get('sel', 'XLK')] ? store.get('sel', 'XLK') : 'XLK';
@@ -134,7 +134,7 @@ const App = (() => {
     [current, sub] = parseHash();
     for (const name in views) $('v-' + name).hidden = name !== current;
     $('hello').textContent = TITLES[current];
-    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + current ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + (current === 'base' ? 'lab' : current) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     showTab();
     // Arriving: forget where every moving picture and counting figure stood, so they play in from the start, and
     // let the screen's blocks rise into place (the .arrive rules in index.html).

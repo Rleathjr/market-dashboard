@@ -96,11 +96,17 @@
     return `<span class="trk" aria-hidden="true"><i style="left:${at(t[2])}%;width:${at(t[3]) - at(t[2])}%"></i><u style="left:${at(x)}%"></u></span>`;
   }
   const GROUPS = [['Growth And Prices', ['gdp', 'pce', 'jobs']], ['Interest Rates And The Dollar', ['ffr', 'ust', 'dxy']], ['Mood And Commodities', ['vix', 'oil', 'gold']]];
+  // A reading whose past is known is a button that opens it (detail.js).
+  const reading = m => {
+    const inside = `<span class="note">${esc(m[1])}</span><b class="num">${esc(m[2])}</b>${track(m)}<span class="note">${esc(m[3])}</span>`;
+    return Detail.has(m[0]) ? `<button class="it" data-ind="${m[0]}">${inside}<span class="see">${Detail.revises(m[0]) ? 'History and revisions' : 'History'}</span></button>` : `<div class="it">${inside}</div>`;
+  };
   App.view('economy', {
+    init: Detail.wire,
     render() {
       const M = S.market, text = k => esc(App.macro(k)?.[2] ?? '–');
       $('macro').innerHTML = GROUPS.map(([title, keys]) => `<div class="card"><h3>${title}</h3>${keys.map(App.macro).filter(Boolean).map(m =>
-        `<div class="it"><span class="note">${esc(m[1])}</span><b class="num">${esc(m[2])}</b>${track(m)}<span class="note">${esc(m[3])}</span></div>`).join('')}</div>`).join('');
+        reading(m)).join('')}</div>`).join('');
       $('ecoLead').innerHTML = `<b>The US economy grew at a ${text('gdp')} rate, and core inflation is ${text('pce')}.</b> The Fed’s target is 2%, and its rate now sits at ${text('ffr')}. <span class="note">On each line, the red mark is today and the blue band is a rough normal range.</span>`;
       const usDay = M.world.find(w => w[0] === 'spx')?.[4];
       const dayOf = w => w[4] && usDay && w[4] !== usDay ? ` (${Prices.short(new Date(w[4] + 'T12:00:00Z'))})` : '';

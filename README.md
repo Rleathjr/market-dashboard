@@ -5,10 +5,11 @@ A live view of US sectors and world markets, with a portfolio simulator and a la
 ## What It Does
 
 - **Sectors:** a heat map of the 11 US stock sectors over a day, week, month, year and five years.
-- **Economy:** world indexes, rates, and key US readings against their normal ranges.
+- **Assets:** rates and the yield curve, bond funds, commodities, crypto, and listed stand-ins for private markets.
+- **Economy:** world indexes and key US readings against their normal ranges, each with its history and how it was revised.
 - **Portfolio:** a simulator with probability-weighted regimes, twelve scenarios with adjustable levers, and event odds.
 - **Lab:** nine tools, among them entropy pooling, Kelly sizing, hierarchical risk parity and the deflated Sharpe ratio.
-- **Base Rates:** how long an edge lasts by industry, after Mauboussin.
+- **Base Rates**, inside the Lab: how long an edge lasts by industry, after Mauboussin.
 - **Learn:** one quant finance concept a day, with a picture, a formula beside a worked example, and step-by-step hints.
 
 ## How It Works

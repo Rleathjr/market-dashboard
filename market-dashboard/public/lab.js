@@ -78,11 +78,16 @@ const Lab = (() => {
 
   // ---------- the index ----------
   const reading = id => byId[id].reading(ctx(byId[id]));
+  // Base Rates is a screen of its own (baserates.js) that opens from here.
+  function baseRates() {
+    const id = SBR[S.base.sector] ? S.base.sector : 'XLK', b = SBR[id], k = b[1] ?? b[0];
+    return `<button data-go="base"><span class="n num">${Math.round(k * 100)}%</span><b>Base Rates</b><span class="note">How much of a company’s edge in ${SECT[id]} is usually left after ${b[1] == null ? 'one year' : id === 'XLF' ? 'four years' : 'five years'}. Look up any industry.</span></button>`;
+  }
   function index() {
     open = null;
     $('lab-groups').innerHTML = GROUPS.map((g, k) => `<div class="card att"><h2>${g.name}</h2><p class="note" style="margin:6px 0">${g.note}</p>` +
       TOOLS.filter(t => t.group === k).map(t => { const r = reading(t.id); return `<button data-go="lab-${t.id}"><span class="n num">${r.n}</span><b>${t.name}</b><span class="note">${r.note}</span></button>`; }).join('') +
-      '</div>').join('');
+      (k === GROUPS.length - 1 ? baseRates() : '') + '</div>').join('');
   }
   // Three readings for the Overview screen, as [label, number, chip, note, where it leads].
   App.labSignals = () => ['bets', 'kelly', 'robust'].filter(id => byId[id]).map(id => { const r = reading(id); return [r.label, r.n, '', r.note, 'lab-' + id]; });
