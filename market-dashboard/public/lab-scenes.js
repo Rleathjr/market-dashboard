@@ -90,18 +90,18 @@ const Scene = (() => {
   }
 
   // ---------- Growth-Optimal Sizing: a hill made of money, one pile of bricks per stake size ----------
-  // v: [years gone by, then the yearly growth at each stake]. d: { stakes, names, you, g0: cash growth, span: years in full, top: tallest value }
-  const brick = top => [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find(u => top / u <= 15) || 100000;   // dollars per brick
+  // v: [years gone by, then the yearly growth at each stake]. d: { stakes, names, you, g0: cash growth, span: years in full, top: tallest value, start: dollars each pile begins with }
+  const brick = top => niceStep(top / 15);            // dollars per brick
   function piles(svg, v, d) {
     const size = sizeOf(svg);
     if (!size) return;
-    const [W, H] = size, l = 46, r = 6, t = 54, b = 46, n = d.stakes.length, years = v[0];
-    const worth = g => g > -5 ? 10000 * Math.exp(g * years) : 0, vals = d.stakes.map((_, k) => worth(v[1 + k])), cash = worth(d.g0);
+    const [W, H] = size, l = 58, r = 6, t = 54, b = 46, n = d.stakes.length, years = v[0];
+    const worth = g => g > -5 ? d.start * Math.exp(g * years) : 0, vals = d.stakes.map((_, k) => worth(v[1 + k])), cash = worth(d.g0);
     const unit = brick(d.top);
     const Y = x => H - b - (H - t - b) * x / d.top, slot = (W - l - r) / n, pw = Math.min(46, slot - 8);
-    const step = [5000, 10000, 20000, 50000, 100000].find(s => d.top / s <= 4) || 200000;
+    const step = niceStep(d.top / 4);
     let o = '';
-    for (let x = step; x <= d.top; x += step) o += G.L(l, Y(x), W - r, Y(x), K.line, 1.5) + txt(l - 6, Y(x) + 5, '$' + x / 1000 + 'k', 'end', 600, K.soft);
+    for (let x = step; x <= d.top; x += step) o += G.L(l, Y(x), W - r, Y(x), K.line, 1.5) + txt(l - 6, Y(x) + 5, usdShort(x), 'end', 600, K.soft);
     o += G.L(l, Y(0), W - r, Y(0), K.soft, 1.5);
     const best = vals.indexOf(Math.max(...vals)), crest = Y(vals[best]);   // labels sit in one row above the tallest pile
     vals.forEach((x, k) => {
@@ -113,7 +113,7 @@ const Scene = (() => {
       o += txt(cx, H - b + 18, d.names[k], 'middle', k === d.you ? 800 : 600, k === d.you ? K.ink : K.soft);
       // "You" and the tallest pile are named. The tallest gives its value too unless it stands next to yours, where the two would touch.
       const tag = k === d.you ? 'You' : k === best && x > cash * 1.001 ? 'Peak' : '', value = k === d.you || Math.abs(k - d.you) > 1;
-      if (tag) o += txt(cx, crest - 24, tag, 'middle', 800) + (value ? txt(cx, crest - 7, x >= 1000 ? '$' + (x / 1000).toFixed(x < 99500 ? 1 : 0) + 'k' : '$' + x.toFixed(0), 'middle', 600, K.soft) : '');
+      if (tag) o += txt(cx, crest - 24, tag, 'middle', 800) + (value ? txt(cx, crest - 7, usdShort(+x.toPrecision(3)), 'middle', 600, K.soft) : '');
     });
     if (vals.some(x => x <= 0)) o += txt(W - r, Y(0) - 10, 'Wiped Out', 'end', 800);
     o += G.L(l, Y(cash), W - r, Y(cash), K.ink, 1.5, '5 4');

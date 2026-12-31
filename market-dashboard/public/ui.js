@@ -10,7 +10,13 @@ const pct = (x, d = 2) => num(x) ? (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs
 const pp = (x, d = 1) => pct(x * 100, d);
 const q1 = (x, d = 1) => (+x).toFixed(d);
 const pc = (x, d = 0) => q1(x * 100, d) + '%';                      // an unsigned share: 0.26 → "26%"
-const usd = x => '$' + x.toFixed(0);
+// Dollar amounts are rounded to four figures, since a simulation is no more exact than that: $10,740, $107,400, $1.074M.
+const usd = x => {
+  const size = Math.abs(x), unit = size >= 1e4 ? 10 ** (Math.floor(Math.log10(size)) - 3) : 1, r = Math.round(size / unit) * unit, sign = x < 0 && r ? '−$' : '$';
+  return r >= 1e9 ? sign + +(r / 1e9).toFixed(3) + 'B' : r >= 1e6 ? sign + +(r / 1e6).toFixed(3) + 'M' : sign + r.toLocaleString('en-US');
+};
+const usdShort = x => { const v = Math.round(Math.abs(x)); return (x < 0 && v ? '−$' : '$') + (v >= 1e9 ? +(v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? +(v / 1e6).toFixed(2) + 'M' : v >= 1e4 ? +(v / 1e3).toFixed(1) + 'k' : v.toLocaleString('en-US')); };   // for chart labels
+const niceStep = x => { const p = 10 ** Math.floor(Math.log10(x)); return [1, 2, 2.5, 5, 10].find(k => k * p >= x * 0.999) * p; };      // the next round number at or above x
 const signed = (x, d = 1) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(d);
 
 // The number inside a reading's text. A range such as "4.00–4.25%" gives its middle.

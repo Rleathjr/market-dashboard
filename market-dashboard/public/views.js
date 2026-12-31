@@ -152,14 +152,14 @@
 
       const stocks = month > 0 ? 'are up ' + pct(month, 1).slice(1) + ' this month' : month < 0 ? 'are down ' + pct(month, 1).slice(1) + ' this month' : 'are flat this month';
       const prices = inflation > 0 ? (month > 0 ? ', but' : ', and') + ' inflation is still high' : inflation === 0 ? ', and inflation is near normal' : '';
-      $('bottom').innerHTML = `<b>Stocks ${stocks}${prices}.</b> Your mix typically turns $100 into ${usd(R.typ)} in ${years}, with a ${R.lossPct}% chance of a loss.`;
+      $('bottom').innerHTML = `<b>Stocks ${stocks}${prices}.</b> Your mix typically turns ${usd(P.amt)} into ${usd(App.money(R.typ))} in ${years}, with a ${R.lossPct}% chance of a loss.`;
 
       $('kpis').innerHTML = [
         ['S&amp;P 500', esc(spx[2]), num(month) ? tag(month > 0 ? 'g' : 'b', month > 0 ? 'Rising' : 'Falling') : '', chg(spx[3]) + ' on the day', 'markets'],
         ['10-Year Yield', esc(mm.ust[2]), rangeTag('ust'), esc(mm.ust[3]), 'economy'],
         ['Core Inflation', esc(mm.pce[2]), rangeTag('pce'), 'The Fed’s target is 2%', 'economy'],
         ['Market Fear', esc(mm.vix[2]), rangeTag('vix'), 'VIX index. ' + esc(mm.vix[3]), 'economy'],
-        ['Your Typical $100', usd(R.typ), tag(R.typ >= 100 ? 'g' : 'b', R.typ >= 100 ? 'Gain' : 'Loss'), 'After ' + years, 'portfolio'],
+        ['Your Portfolio', usd(App.money(R.typ)), tag(R.typ >= 100 ? 'g' : 'b', R.typ >= 100 ? 'Gain' : 'Loss'), `Typical, after ${years}. You start with ${usd(P.amt)}`, 'portfolio'],
         ['Chance Of A Loss', R.lossPct + '%', '', 'After ' + years, 'portfolio']].map(tile).join('');
       countUp('kpis', '#kpis button > b');
 

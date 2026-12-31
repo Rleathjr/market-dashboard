@@ -31,9 +31,9 @@
     reading(c) { const k = Engine.kelly(c.M); return { n: k.flat ? '–' : q1(k.fStar, 2) + '×', label: 'Growth-Optimal Size', note: (k.flat ? '' : 'The stake in your mix that grows fastest. ') + standing(k) }; },
     build() {
       return `<p class="find" id="kl-find"></p><div class="half">
-        <div><svg class="pic" id="kl-scene" role="img" aria-label="What 10,000 dollars typically becomes after 20 years at each size of stake"></svg>
+        <div><svg class="pic" id="kl-scene" role="img" aria-label="What your portfolio typically becomes after 20 years at each size of stake"></svg>
           <div class="row" style="margin-top:10px"><button class="btn" id="kl-play">Play 20 years</button><span class="note" id="kl-brick"></span></div>
-          <p class="note" style="margin-top:8px">Every pile starts as $10,000 and grows at its typical long-run pace. They stand in order of stake, so together they trace a hill. The dashed line is cash alone, and a red pile ends below it.</p>
+          <p class="note" style="margin-top:8px">Every pile starts as <span id="kl-start"></span>, the size of your portfolio, and grows at its typical long-run pace. They stand in order of stake, so together they trace a hill. The dashed line is cash alone, and a red pile ends below it.</p>
           ${Lab.chart('<svg class="pic" id="kl-pic" role="img" aria-label="Long-run growth rate against the size of your stake"></svg><p class="note">Growth is a hill. To the left of the peak you leave growth unused. To the right, bigger swings eat more than the extra return adds.</p>')}</div>
         <div>${sliderRow('kl-prem', 'Stock Premium Over Cash', 'The assumption this answer leans on most', 0, 8, 0.1, 3.5)}
           <p id="kl-half" style="margin-top:12px"></p>
@@ -61,13 +61,14 @@
     draw(c) {
       const M = c.M, k = Engine.kelly(M), prem = Engine.premiumOf(c.P);
       setIf('kl-prem', prem); $('kl-premv').textContent = q1(prem) + ' pts';
-      // the hill of money: what $10,000 typically becomes at each stake, from the growth rate there
+      // the hill of money: what your portfolio typically becomes at each stake, from the growth rate there
       const gs = STAKES.map(f => { const g = Engine.growthOf(M, f); return isFinite(g) ? g : -9; });
-      const tallest = Math.max(12000, ...gs.map(g => g > -5 ? 10000 * Math.exp(g * SPAN) : 0)), d = { stakes: STAKES, names: STAKE_NAMES, you: 2, g0: k.g0, top: tallest * 1.02 };
+      const tallest = Math.max(c.P.amt * 1.2, ...gs.map(g => g > -5 ? c.P.amt * Math.exp(g * SPAN) : 0)), d = { stakes: STAKES, names: STAKE_NAMES, you: 2, g0: k.g0, top: tallest * 1.02, start: c.P.amt };
       hill = { gs, d };
       Anim.cancel('lab:kelly-play');
       Lab.scene('kelly', [SPAN, ...gs], v => { const pic = $('kl-scene'); if (pic) Scene.piles(pic, v, d); }, [0, ...gs]);
-      $('kl-brick').textContent = `A brick is $${Scene.brick(d.top).toLocaleString('en-US')}.`;
+      $('kl-brick').textContent = `A brick is ${usd(Scene.brick(d.top))}.`;
+      $('kl-start').textContent = usd(c.P.amt);
       const svg = $('kl-pic'), size = sizeOf(svg);
       if (size) {
         const [W, H] = size, fTop = Math.min(k.fmax, 4, Math.max(2, (k.fCash ?? k.fStar * 2) * 1.2));

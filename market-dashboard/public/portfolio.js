@@ -11,13 +11,16 @@
   let fanNow = null;                                 // the fan's numbers as drawn this frame, while they glide to a new simulation
   let trails = [], live = null, trailKey = '', futureSeed = 1;   // single futures played over the fan: finished ones, and the one in flight
   function summary(R) {
-    [R.rough, R.typ, R.great].forEach((x, k) => Anim.count('portfolio:k' + k, $('k' + k), usd(x)));
+    const shown = [R.rough, R.typ, R.great].map(x => usd(App.money(x)));
+    $('kpi').style.setProperty('--fit', Math.min(1, 4.7 / Math.max(...shown.map(t => t.length))).toFixed(3));      // longer amounts in smaller type
+    shown.forEach((t, k) => Anim.count('portfolio:k' + k, $('k' + k), t));
     $('lossT').textContent = `In ${R.lossPct} Of 100 Futures, You Lose Money`;
     const n = R.lossPct, [lose, gain] = $('dots').children;
     lose.style.flexGrow = n; lose.hidden = !n; lose.textContent = n < 14 ? n : 'Lose ' + n;
     gain.style.flexGrow = 100 - n; gain.hidden = n >= 100; gain.textContent = n > 86 ? 100 - n : 'Gain ' + (100 - n);
     $('deep').textContent = `Along the way, ${R.deepPct} in 100 fall at least 20% from a high point.`;
-    Anim.count('portfolio:typ', $('typ'), usd(R.typ));
+    $('typFrom').textContent = usd(S.P.amt);
+    Anim.count('portfolio:typ', $('typ'), usd(App.money(R.typ)));
   }
   // Play one simulated future across the fan, month by month, then say what happened in it.
   function playFuture() {
@@ -31,30 +34,33 @@
       live.k = k;
       drawFan();
       const month = Math.round(k * T);
-      $('fanTip').textContent = `Month ${month}: $${path.v[month].toFixed(0)} in this future.`;
+      $('fanTip').textContent = `Month ${month}: ${usd(App.money(path.v[month]))} in this future.`;
     }, () => {
       const names = path.kinds.map(i => SC[i].n), end = path.v[T], struck = path.events.map(j => EV[j].n);
       const years = names.length === 1 ? `a ${names[0]} year` : names.map((n, y) => `${y ? 'then ' : ''}${n}`).join(', ');
-      $('fanStory').innerHTML = `<b>This future ends at $${end.toFixed(0)}.</b> It drew ${esc(years)}` +
+      $('fanStory').innerHTML = `<b>This future ends at ${usd(App.money(end))}.</b> It drew ${esc(years)}` +
         (struck.length ? `, and was struck by: ${esc(struck.join('; '))}.` : ', with no sudden event.') + ` <span class="note">${trails.length + 1} played so far.</span>`;
       drawFan();
     });
   }
   function clearFutures() { Anim.cancel('portfolio:future'); trails = []; live = null; $('clearFan').hidden = true; $('fanStory').textContent = ''; drawFan(); }
   // `at` is the point being read on the chart: an index into the stored points, which are `step` months apart.
+  const FAN_LEFT = 58;                               // room for the dollar labels
   function drawFan(at) {
     const svg = $('fan'), size = sizeOf(svg);
     if (!fanData || !size) return;
-    const [W, H] = size, T = fanData.T, step = fanData.step, l = 44, r = 8, t = 12, b = 26;
+    const [W, H] = size, T = fanData.T, step = fanData.step, l = FAN_LEFT, r = 8, t = 12, b = 26;
     const q = fanNow && fanNow.length === fanData.fan.length * 5 ? fanData.fan.map((_, i) => fanNow.slice(i * 5, i * 5 + 5)) : fanData.fan;
     const paths = live ? [...trails, live.v] : trails;
     const lo = Math.min(...q.map(a => a[0]), ...paths.flat()), hi = Math.max(...q.map(a => a[4]), ...paths.flat());
-    const grid = [5, 10, 20, 25, 50, 100, 200].find(x => (hi - lo) / x <= 6) || 400, y0 = Math.floor(lo / grid) * grid, y1 = Math.max(y0 + grid, Math.ceil(hi / grid) * grid);
+    const k = S.P.amt / 100, grid = niceStep((hi - lo) * k / 6) / k;             // round steps in dollars, drawn on the simulation's scale of 100
+    const y0 = Math.floor(lo / grid) * grid, y1 = Math.max(y0 + grid, Math.ceil(hi / grid) * grid);
     const X = month => l + (W - l - r) * month / T, Y = v => t + (H - t - b) * (1 - (v - y0) / (y1 - y0));
     const edge = k => q.map((v, i) => X(i * step).toFixed(1) + ' ' + Y(v[k]).toFixed(1));
     const band = (a, z) => 'M' + edge(z).join('L') + 'L' + edge(a).reverse().join('L') + 'Z';
     let o = '';
-    for (let v = y0; v <= y1 + 0.1; v += grid) o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 100 ? 'var(--soft)' : 'var(--line)'}" stroke-width="1.5"/><text x="${l - 8}" y="${Y(v) + 4}" text-anchor="end">$${v}</text>`;
+    for (let v = y0; v <= y1 + 0.1; v += grid) o += `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1.5"/><text x="${l - 8}" y="${Y(v) + 4}" text-anchor="end">${usdShort(v * k)}</text>`;
+    o += `<line x1="${l}" x2="${W - r}" y1="${Y(100)}" y2="${Y(100)}" stroke="var(--soft)" stroke-width="1.5" stroke-dasharray="4 4"/>`;      // where you started
     for (let i = 0; i <= T; i += T === 12 ? 3 : 12) o += `<text x="${X(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === T ? 'end' : 'middle'}">${i === 0 ? 'Today' : T === 12 ? i + ' mo' : 'Year ' + i / 12}</text>`;
     o += `<path d="${band(0, 4)}" fill="var(--up)" opacity=".28"/><path d="${band(1, 3)}" fill="var(--up)" opacity=".5"/><path d="M${edge(2).join('L')}" fill="none" stroke="var(--deep)" stroke-width="3.5"/>`;
     const trace = (v, upTo) => 'M' + v.slice(0, upTo + 1).map((x, m) => X(m).toFixed(1) + ' ' + Y(x).toFixed(1)).join('L');
@@ -66,10 +72,10 @@
     if (at != null) o += `<line x1="${X(at * step)}" x2="${X(at * step)}" y1="${t}" y2="${H - b}" stroke="var(--plum)" stroke-width="2"/><circle cx="${X(at * step)}" cy="${Y(q[at][2])}" r="5" fill="var(--plum)" stroke="var(--bg)" stroke-width="2"/>`;
     svg.innerHTML = o;
     if (Anim.playing('portfolio:future')) return;    // the playback writes its own line under the chart
-    const v = at != null ? q[at] : null, f = x => x.toFixed(0);
+    const v = at != null ? q[at] : null, f = x => usd(App.money(x));
     $('fanTip').textContent = v
-      ? `Month ${at * step}: typically $${f(v[2])}. Half of futures land between $${f(v[1])} and $${f(v[3])}, and nine in ten between $${f(v[0])} and $${f(v[4])}.`
-      : `The line is the typical path. The dark band holds half of ${Engine.PATHS.toLocaleString('en-US')} simulated futures, and the light band nine in ten. Touch the chart to read any month, or play one future to watch a single path.`;
+      ? `Month ${at * step}: typically ${f(v[2])}. Half of futures land between ${f(v[1])} and ${f(v[3])}, and nine in ten between ${f(v[0])} and ${f(v[4])}.`
+      : `The line is the typical path, and the dashes mark where you start. The dark band holds half of ${Engine.PATHS.toLocaleString('en-US')} simulated futures, and the light band nine in ten. Touch the chart to read any month, or play one future to watch a single path.`;
   }
 
   // ---------- odds map: column width = odds of a kind of year, block height = a scenario's share of it ----------
@@ -124,7 +130,7 @@
   function panel(M) {
     buildPanel();
     const P = S.P, i = S.scen, f = SC[i].f, l = leversOf(i), share = M.q[i] * 100 / Math.max(0.01, P.p[f]), none = P.p[f] < 0.5;
-    $('pm').textContent = pp(M.m[i]);
+    $('pm').textContent = `${pp(M.m[i])}, or ${usd(M.m[i] * P.amt)}`;
     setIf('fo', P.p[f]); setIf('so', share * 100);
     $('fov').textContent = Math.round(P.p[f]) + '%';
     $('sov').textContent = none ? '–' : Math.round(share * 100) + '%';
@@ -177,7 +183,7 @@
     }
     setIf('eo', P.e[i]);
     $('eov').textContent = Math.round(P.e[i]) + '%';
-    $('eot').textContent = `If it happens, your mix moves about ${pct(hit[i], 1)}. It would carry ${(-Math.log2(P.e[i] / 100)).toFixed(1)} bits of surprise.`;
+    $('eot').textContent = `If it happens, your mix moves about ${pct(hit[i], 1)}, or ${usd(hit[i] / 100 * P.amt)}. It would carry ${(-Math.log2(P.e[i] / 100)).toFixed(1)} bits of surprise.`;
     const svg = $('evmap'), size = sizeOf(svg);
     if (!size) return;
     const [W, H] = size, m = Math.max(8, ...hit.map(Math.abs)) * 1.15;
@@ -192,8 +198,19 @@
   }
 
   // ---------- weights and assumptions ----------
+  // The amount is read as it is typed, with or without commas, and tidied when the person leaves the box.
+  function showAmount() { const e = $('amt'); e.value = Math.round(S.P.amt).toLocaleString('en-US'); fitAmount(); }
+  const fitAmount = () => { const e = $('amt'); e.style.width = Math.max(3, e.value.length * 0.62 + 0.6) + 'em'; };
+  function readAmount() {
+    fitAmount();
+    const text = $('amt').value.replace(/[$,\s]/g, ''), m = /^(\d+(?:\.\d*)?|\.\d+)([km]?)$/i.exec(text), x = m ? +m[1] * ({ k: 1e3, m: 1e6 }[m[2].toLowerCase()] || 1) : NaN;
+    if (!(x >= App.AMOUNT[0])) return;               // nothing usable yet, so keep the last amount
+    S.P.amt = Math.min(App.AMOUNT[1], x);
+    App.changed();
+  }
   function controls() {
     const P = S.P, total = MX.sum(P.w);
+    if (document.activeElement !== $('amt')) showAmount();
     setIf('preset', P.preset); setIf('hz', P.hz);
     P.w.forEach((x, a) => setIf('w' + a, x));
     $('wsum').textContent = `Total ${total.toFixed(1)}%.` + (Math.abs(total - 100) > 0.05 ? ' The simulation scales it to 100%.' : '');
@@ -237,7 +254,7 @@
         if (!fanData) return;
         const box = fan.getBoundingClientRect();
         const points = fanData.fan.length - 1;
-        drawFan(Math.max(0, Math.min(points, Math.round((e.clientX - box.left - 44) / (box.width - 52) * points))));
+        drawFan(Math.max(0, Math.min(points, Math.round((e.clientX - box.left - FAN_LEFT) / (box.width - FAN_LEFT - 8) * points))));
       };
       fan.onpointermove = fan.onpointerdown = e => { if (!Anim.playing('portfolio:future')) read(e); };
       fan.onpointerleave = () => { if (!Anim.playing('portfolio:future')) drawFan(); };
@@ -260,10 +277,14 @@
       $('panel').addEventListener('input', onPanelInput);
       $('panel').addEventListener('change', e => { if (e.target.id === 'addl' && e.target.value) { S.P.lv[SC[S.scen].id] = { ...leversOf(S.scen), [e.target.value]: 0 }; App.changed(); } });
       AS.forEach((_, i) => { $('w' + i).oninput = e => { S.P.w[i] = MX.clamp(+e.target.value || 0, 0, 100); S.P.preset = 'cus'; App.changed(); }; });
+      $('amt').oninput = readAmount;
+      $('amt').onfocus = e => e.target.select();
+      $('amt').onblur = showAmount;
+      $('amt').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
       $('preset').onchange = e => { S.P.preset = e.target.value; if (PRE[S.P.preset]) S.P.w = [...PRE[S.P.preset]]; App.changed(); };
       $('hz').onchange = e => { S.P.hz = +e.target.value; App.changed(); };
       $('prem').oninput = e => { S.P.prem = +e.target.value; App.changed(); };
-      $('reset').onclick = () => { S.P = App.newPortfolio(); panelKey = ''; eventShown = -1; App.changed(); };
+      $('reset').onclick = () => { S.P = { ...App.newPortfolio(), amt: S.P.amt }; panelKey = ''; eventShown = -1; App.changed(); };
     },
     render() {
       const M = App.model(), R = App.sim();
@@ -271,7 +292,7 @@
       const key = M.key + '|' + S.P.hz;
       if (key !== trailKey) { trailKey = key; if (live || trails.length) clearFutures(); }
       controls(); summary(R); mosaic(M); panel(M); events(M);
-      // the fan opens out from $100 on arrival, then glides whenever the simulation changes
+      // the fan opens out from where you start on arrival, then glides whenever the simulation changes
       const flat = R.fan.flat();
       Anim.glide('portfolio:fan' + flat.length, flat, v => { fanNow = v; drawFan(); }, { from: flat.map(() => 100) });
     }

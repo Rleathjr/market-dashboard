@@ -342,7 +342,7 @@
       { a: 'Driessen, J., Ebert, S. and Koëter, J.', y: 2025, t: 'Π-CAPM: The Classical CAPM with Probability Weighting and Skewed Assets', v: 'Review of Financial Studies 38(12), 3497–3541', id: 'doi:10.1093/rfs/hhaf045' }],
     assumptions: [
       'The 0.61, 0.69, 2.25 and 0.88 are median estimates from laboratory gambles in Tversky and Kahneman’s 1992 study. People differ widely.',
-      'You judge the result once, at the end of the horizon, against today’s $100. Checking more often makes losses loom larger.',
+      'You judge the result once, at the end of the horizon, against today’s value. Checking more often makes losses loom larger.',
       'The outcomes are the simulated futures from the Portfolio screen, so every assumption there carries over.',
       'One slider moves both curves together: the loss curve bends a little less than the gain curve, as in the 1992 estimates.']
   });

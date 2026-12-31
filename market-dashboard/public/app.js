@@ -7,7 +7,8 @@
 const App = (() => {
   const TITLES = { overview: 'Overview', markets: 'Sectors', assets: 'Assets', economy: 'Economy', portfolio: 'Portfolio', lab: 'Lab', base: 'Base Rates', topic: 'Learn' };
   const views = {};
-  const newPortfolio = () => ({ v: 2, preset: 'bal', hz: 1, w: [...PRE.bal], p: REG.map(r => r.p), sh: SC.map(s => s.sh), lv: {}, e: EV.map(e => e.p) });
+  const newPortfolio = () => ({ v: 2, preset: 'bal', hz: 1, w: [...PRE.bal], p: REG.map(r => r.p), sh: SC.map(s => s.sh), lv: {}, e: EV.map(e => e.p), amt: 1e4 });
+  const AMOUNT = [1, 1e9];                          // the smallest and largest portfolio, in dollars
   const firstSector = SECT[store.get('sel', 'XLK')] ? store.get('sel', 'XLK') : 'XLK';
 
   const state = {
@@ -50,6 +51,7 @@ const App = (() => {
 
   // ---------- the model portfolio ----------
   const model = () => Engine.model(state.P);
+  const money = x => x / 100 * state.P.amt;          // the simulation runs on 100; this turns its values into the portfolio's dollars
   const sim = () => Engine.simulate(model(), state.P.hz);
   function changed() {
     state.touched = true;
@@ -75,6 +77,7 @@ const App = (() => {
       w: v.w.map(x => Math.min(100, x)), p: v.p.map(x => x / total * 100), sh: list(v.sh, 12) ? [...v.sh] : o.sh, lv,
       e: EV.map((e, i) => num(v.e?.[i]) ? MX.clamp(v.e[i], 1, 99) : e.p)
     };
+    if (num(v.amt)) P.amt = MX.clamp(v.amt, ...AMOUNT);
     if (num(v.prem)) P.prem = MX.clamp(v.prem, 0, 10);
     return P;
   }
@@ -186,6 +189,6 @@ const App = (() => {
 
   return {
     state, RANGES, CAP, view: (name, v) => { views[name] = v; }, start, touch, go, changed, refresh,
-    model, sim, newPortfolio, val: numberIn, macro, macroVal, signal, fresh
+    model, sim, money, AMOUNT, newPortfolio, val: numberIn, macro, macroVal, signal, fresh
   };
 })();
