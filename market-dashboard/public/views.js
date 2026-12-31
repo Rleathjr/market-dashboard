@@ -1,4 +1,4 @@
-// views.js: the three market screens. Overview (what needs attention), Sectors (heat map and where to read the news) and
+// views.js: the three market screens. Overview (what needs attention), Sectors (heat map and sector headlines) and
 // Economy (US readings and world indexes). They only read App.state and draw; the data arrives through app.js.
 (() => {
   const S = App.state;
@@ -17,16 +17,19 @@
       : `on average, ${Math.round(k * 100)}% of a company’s edge in this sector is left after ${id === 'XLF' ? 'four' : 'five'} years.`;
     return `<button class="brl" data-base="${id}"><span class="mini" aria-hidden="true"><i style="width:${(k * 100).toFixed(0)}%"></i></span><span><b>Base rate:</b> ${text} See more</span></button>`;
   }
-  // The page writes no news of its own. It links to live coverage of whatever is chosen.
+  // Where to read more, shown when the headlines in news.js can't be had.
   const search = words => 'https://news.google.com/search?q=' + encodeURIComponent(words + ' when:7d');
   const PLACES = {
     WORLD: [['World Economy Headlines', search('world economy central banks'), 'Google News, past week'], ['Federal Reserve Announcements', 'https://www.federalreserve.gov/newsevents.htm', 'Decisions, minutes and speeches']],
     SPY: [['Stock Market Headlines', search('US stock market S&P 500'), 'Google News, past week'], ['S&P 500 Fund News', 'https://finance.yahoo.com/quote/SPY/news/', 'Yahoo Finance']]
   };
   const placesFor = id => PLACES[id] || [[SECT[id] + ' Headlines', search(`${SECT[id]} sector stocks`), 'Google News, past week'], [`${id} Fund News`, `https://finance.yahoo.com/quote/${id}/news/`, 'Yahoo Finance']];
-  const placeRow = ([name, url, note]) => `<li><b>${link(url, name)}</b><span class="note">${esc(note)}</span></li>`;
-  function newsHTML(id, title) {
-    return `<h2>${esc(title)}</h2><ul>${placesFor(id).map(placeRow).join('')}</ul>${baseRateLine(id)}${id === 'WORLD' ? '' : '<button class="btn" id="back">Back to sectors</button>'}`;
+  // A panel's frame is drawn once and kept, so a redraw of the screen doesn't restart its headlines.
+  function newsPanel(box, id, title) {
+    if (!box.children.length) box.innerHTML = '<h2></h2><div class="stories"></div><div class="after"></div>';
+    box.children[0].textContent = title;
+    News.show(box.children[1], id, placesFor(id));
+    if (box.dataset.id !== id) { box.dataset.id = id; box.children[2].innerHTML = baseRateLine(id) + (id === 'WORLD' ? '' : '<button class="btn" id="back">Back to sectors</button>'); }
   }
   document.addEventListener('click', e => {
     const base = e.target.closest('[data-base]');
@@ -77,7 +80,7 @@
     render() {
       setIf('period', S.period);
       heat();
-      $('news').innerHTML = newsHTML(S.sel, S.sel === 'SPY' ? 'Broad Market News' : SECT[S.sel] + ' News');
+      newsPanel($('news'), S.sel, S.sel === 'SPY' ? 'Broad Market News' : SECT[S.sel] + ' News');
     }
   });
 
@@ -102,7 +105,7 @@
       const usDay = M.world.find(w => w[0] === 'spx')?.[4];
       const dayOf = w => w[4] && usDay && w[4] !== usDay ? ` (${Prices.short(new Date(w[4] + 'T12:00:00Z'))})` : '';
       $('world').innerHTML = M.world.map(w => `<div class="wrow num"><span><b>${esc(w[1])}${dayOf(w)}</b><br><span class="note">${esc(w[2])}</span></span><span class="pill" style="${fill(w[3], 2)}">${chg(w[3])}</span></div>`).join('');
-      $('worldNews').innerHTML = newsHTML('WORLD', 'World Economy News');
+      newsPanel($('worldNews'), 'WORLD', 'World Economy News');
       $('ecoNote').innerHTML = `US indexes as of ${esc(M.worldAsOf)}. A date beside another index is the day of its latest reading. Indexes, the 10-year yield, the VIX and the dollar come from Google Finance. The other readings are as of ${esc(M.readingsAsOf)}.`;
     }
   });
@@ -174,7 +177,7 @@
       $('sig').innerHTML = (App.labSignals?.() || []).map(tile).join('');
       countUp('sig', '#sig button > b');
 
-      $('heads').innerHTML = `<ul>${[placesFor('SPY')[0], placesFor('WORLD')[0], placesFor(ranked[0] || 'XLK')[0]].map(placeRow).join('')}</ul>`;
+News.show($('heads'), 'SPY', [placesFor('SPY')[0], placesFor('WORLD')[0], placesFor(ranked[0] || 'XLK')[0]]);
 
       const now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
       $('dates').innerHTML = DATES.filter(d => d[0] >= today).map(d =>

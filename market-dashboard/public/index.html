@@ -86,14 +86,15 @@ nav a{flex:1 0 auto;min-width:44px;padding:7px 4px 5px;color:var(--ink);flex-dir
 .tile[aria-pressed=true]{box-shadow:inset 0 0 0 4px var(--ink)}
 .key{display:flex;gap:10px;align-items:center;margin-top:18px;font-size:14px;color:var(--soft)}.key i{flex:1;max-width:180px;height:10px;background:linear-gradient(90deg,var(--dn),var(--mid),var(--up))}
 .news{display:grid;gap:16px;scroll-margin-top:12px}.news ul{list-style:none;padding:0;display:grid;gap:16px}.news li b{display:block;line-height:1.35}
+.reel{display:grid}.reel article{grid-area:1/1;display:grid;gap:10px;align-content:start;visibility:hidden;opacity:0;transition:opacity .4s}.reel .on{visibility:visible;opacity:1}.reel h3{font-size:clamp(20px,2.2vw,24px);line-height:1.2;letter-spacing:-.02em}.reel h3 a{text-decoration-thickness:1px}.reelbar{display:flex;gap:8px;align-items:center;margin-top:16px}.reelbar .btn{padding:8px 14px}.reelbar .btn[data-turn="0"]{min-width:84px}.reelbar .note{margin-left:6px}.after{display:grid;gap:16px}.after:empty{display:none}
 .brl{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:1px solid var(--line);padding:10px 14px;background:none;font-size:15px;line-height:1.35}.mini{height:12px;background:var(--mid);overflow:hidden}.mini i{display:block;height:100%;background:var(--up)}.watch{border-top:1px solid var(--ink);padding-top:10px}#back{display:none}
 @media(max-width:860px){.mk{grid-template-columns:minmax(0,1fr)}#back{display:inline-block}}@media(max-width:640px){#heat{grid-template-columns:repeat(2,minmax(0,1fr))}.tile{min-height:92px}}
 </style>
 <section class="view" id="v-markets" hidden><p class="lead" id="sum"></p><div class="mk"><div class="card" id="heatCard">
 <div class="row between" style="flex-wrap:nowrap"><h2>How Sectors Did</h2><select id="period" aria-label="Period"><option value="0">Daily</option><option value="1">Weekly</option><option value="2">Monthly</option><option value="3">Yearly</option><option value="4">Five Year</option></select></div>
-<p class="note" style="margin-top:6px"><span id="heatDate"></span> Tap a sector to find its news.</p><div id="heat"></div>
+<p class="note" style="margin-top:6px"><span id="heatDate"></span> Tap a sector to read its news.</p><div id="heat"></div>
 <div class="key"><span>Fell</span><i></i><span>Rose</span></div><details class="more" style="margin-top:8px"><summary>About These Numbers</summary><p class="note" id="basis"></p></details></div>
-<div class="card news" id="news" aria-live="polite"></div></div></section>
+<div class="card news" id="news"></div></div></section>
 
 <style>
 #macro{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,3vw,40px)}#macro .card{display:grid;gap:16px;align-content:start}#macro .it b{display:block;font-size:calc(clamp(30px,3.4vw,42px)/var(--ts,1));line-height:1.08;letter-spacing:-.045em}
@@ -177,7 +178,7 @@ table{border-collapse:collapse;font-size:14px}th,td{padding:7px 10px;text-align:
 
 <style>#pic{border-block:1px solid var(--ink);padding:16px 0}#pic svg{height:320px}.say2{margin-top:6px;max-width:none!important}</style>
 <section class="view" id="v-topic" hidden><div class="card tp" id="topicBox"></div><div class="row"><button class="btn" id="tp">Previous</button><button class="btn" id="tn">Next</button><span class="note" id="tdate"></span></div><div class="card"><h2 style="margin-bottom:14px">All Concepts</h2><div class="pills" id="chips"></div></div></section>
-<footer class="row between" style="padding-bottom:32px"><div style="max-width:62ch"><p class="note">For learning, not investment advice. Prices come from Google Finance and can lag by up to 20 minutes. Check a number before you act on it.</p><p class="note" id="upd" role="status" style="margin-top:8px"></p></div><label class="row"><span class="note">Automatic Updates</span><select id="auto"><option value="on">Every 5 minutes</option><option value="off">Off</option></select></label></footer>
+<footer class="row between" style="padding-bottom:32px"><div style="max-width:62ch"><p class="note">For learning, not investment advice. Prices come from Google Finance and can lag by up to 20 minutes. Headlines are gathered by Finnhub and link to their publishers. Check a number before you act on it.</p><p class="note" id="upd" role="status" style="margin-top:8px"></p></div><label class="row"><span class="note">Automatic Updates</span><select id="auto"><option value="on">Every 5 minutes</option><option value="off">Off</option></select></label></footer>
 </main>
 <!-- Scripts, in the order they depend on each other. Data first, then the math, then the screens. -->
 <script src="/vendor/katex/katex.min.js"></script>
@@ -191,6 +192,7 @@ table{border-collapse:collapse;font-size:14px}th,td{padding:7px 10px;text-align:
 <script src="topics.js"></script>
 <script src="viz.js"></script>
 <script src="prices.js"></script>
+<script src="news.js"></script>
 <script src="app.js"></script>
 <script src="views.js"></script>
 <script src="portfolio.js"></script>

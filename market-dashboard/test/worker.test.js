@@ -37,12 +37,46 @@ test('says so when there is nothing to show, without giving the address away', a
   assert.equal(r.status, 502);
   assert.ok(!(await r.text()).includes('docs.google.com'));
 });
-test('refuses a missing address or one that is not a Google Sheet', async () => {
+test('uses the built-in sheet when no other is set', async () => {
   const f = mock.method(globalThis, 'fetch', async () => new Response(CSV));
-  for (const url of [undefined, 'nonsense', 'https://example.com/x.csv', 'http://docs.google.com/x']) assert.equal((await get('/api/prices', { SHEET_CSV_URL: url })).status, 503);
+  assert.equal((await get('/api/prices', {})).status, 200);
+  assert.match(String(f.mock.calls[0].arguments[0]), /^https:\/\/docs\.google\.com\/.*format=csv/);
+});
+test('refuses an address that is not a Google Sheet', async () => {
+  const f = mock.method(globalThis, 'fetch', async () => new Response(CSV));
+  for (const url of ['nonsense', 'https://example.com/x.csv', 'http://docs.google.com/x']) assert.equal((await get('/api/prices', { SHEET_CSV_URL: url })).status, 503);
   assert.equal(f.mock.callCount(), 0);
 });
 test('answers only GET /api/prices', async () => {
   assert.equal((await get('/api/other')).status, 404);
   assert.equal((await get('/api/prices', undefined, { method: 'POST' })).status, 405);
+});
+
+const NOW = Date.now(), one = (headline, hoursAgo, more) => ({ headline, summary: 'A <b>short</b> summary.', source: 'Reuters', url: 'https://example.com/' + headline.length, datetime: (NOW - hoursAgo * 36e5) / 1000, ...more });
+const KEY = { FINNHUB_KEY: 'secret-key' }, reply = x => new Response(JSON.stringify(x));
+test('news: takes turns between companies, newest first, and drops what is off topic, old, repeated or unsafe', async () => {
+  const f = mock.method(globalThis, 'fetch', async url => reply(
+    /=NVDA&/.test(url) ? [one('Nvidia old', 5), one('Nvidia new', 1), one('Ten stocks to buy', 1), one('Nvidia last month', 900), one('Nvidia new', 2)]
+      : /=MSFT&/.test(url) ? [one('Microsoft story', 3), one('Microsoft bad link', 1, { url: 'javascript:alert(1)' })] : []));
+  const r = await get('/api/news?topic=XLK', KEY), { items } = await r.json();
+  assert.deepEqual(items.map(i => i.title), ['Nvidia new', 'Microsoft story', 'Nvidia old']);
+  assert.equal(items[0].text, 'A short summary.');
+  assert.equal(f.mock.callCount(), 3);
+  assert.ok(f.mock.calls.every(c => !c.arguments[0].includes('secret-key')));
+  await get('/api/news?topic=XLK', KEY);
+  assert.equal(f.mock.callCount(), 3);
+});
+test('news: one failing company does not lose the others', async () => {
+  mock.method(globalThis, 'fetch', async url => /=JPM&/.test(url) ? new Response('', { status: 429 }) : reply([one('Goldman and Bank of America', 1)]));
+  assert.equal((await (await get('/api/news?topic=XLF', KEY)).json()).items.length, 1);
+});
+test('news: world stories come from the general feed', async () => {
+  mock.method(globalThis, 'fetch', async () => reply([one('ECB holds rates', 1), one('A local bakery opens', 1)]));
+  assert.deepEqual((await (await get('/api/news?topic=WORLD', KEY)).json()).items.map(i => i.title), ['ECB holds rates']);
+});
+test('news: refuses unknown topics, a missing key and total failure calmly', async () => {
+  mock.method(globalThis, 'fetch', async () => new Response('', { status: 401 }));
+  assert.equal((await get('/api/news?topic=toString', KEY)).status, 400);
+  assert.equal((await get('/api/news?topic=XLK', {})).status, 503);
+  assert.equal((await get('/api/news?topic=XLK', KEY)).status, 502);
 });
