@@ -6,7 +6,7 @@ A live view of US sectors and world markets, with a portfolio simulator and a la
 
 ## What It Does
 
-- **Sectors:** a heat map of the 11 US stock sectors over a day, week, month, year and five years.
+- **Sectors:** a heat map of the 11 US stock sectors over a day, week, month, year and five years, each with a timeline of recent and historical events.
 - **Assets:** rates and the yield curve, bond funds, commodities, crypto, and listed stand-ins for private markets.
 - **Economy:** world indexes and key US readings against their normal ranges, each with its history and how it was revised.
 - **Portfolio:** a simulator with probability-weighted regimes, twelve scenarios with adjustable levers, and event odds.
