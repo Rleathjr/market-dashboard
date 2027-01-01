@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { MEMBERS } from '../src/members.js';
 
 const read = f => readFileSync(new URL(`../public/${f}.js`, import.meta.url), 'utf8');
 const { EVENTS, EVENTS_NEW, EVENTS_AS_OF, IDS, SC } = vm.runInNewContext(['mathx', 'data', 'scen', 'events'].map(read).join('\n') + '\n;({ EVENTS, EVENTS_NEW, EVENTS_AS_OF, IDS, SC })', {});
@@ -28,4 +29,13 @@ test('each event is complete, short and sourced', () => {
     assert.ok(typeof source === 'string' ? source.length > 2 : source[0] && source[1].startsWith('https://'), title);
     assert.ok(like === undefined || SC.some(s => s.id === like), `${title}: ${like}`);
   }
+});
+test('each event has its longer story and players, and each sector its key names', () => {
+  const { STORIES, PLAYERS } = vm.runInNewContext(read('stories') + '\n;({ STORIES, PLAYERS })', {});
+  const keys = IDS.flatMap(id => EVENTS[id].map(e => id + ' ' + e[0]));
+  assert.equal(new Set(keys).size, keys.length, 'two events of a sector share a date');
+  assert.deepEqual(Object.keys(STORIES).sort().join('\n'), [...keys].sort().join('\n'));
+  for (const k in STORIES) { const [more, who] = STORIES[k]; assert.ok(more.length > 100 && more.length <= 330, `${k}: ${more.length}`); assert.ok(who.length >= 2 && who.length <= 4 && who.every(w => w[0] && w[1] && w[1].length <= 110), k); }
+  const listed = Object.fromEntries(MEMBERS.split('\n').map(l => { const [s, , c] = l.split('|'); return [s, c]; }));
+  for (const id of IDS) { assert.equal(PLAYERS[id].length, 5, id); for (const [s, n, what] of PLAYERS[id]) assert.ok(listed[s] && (id === 'SPY' || listed[s] === id) && n && what, `${s} in ${id}`); }
 });

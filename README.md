@@ -6,7 +6,7 @@ A live view of US sectors and world markets, with a portfolio simulator and a la
 
 ## What It Does
 
-- **Sectors:** a heat map of the 11 US stock sectors over a day, week, month, year and five years, each with a timeline of recent and historical events.
+- **Sectors:** a heat map of the 11 US stock sectors over a day, week, month, year and five years, each with its key players, its ten best and worst companies, and a timeline of events.
 - **Assets:** rates and the yield curve, bond funds, commodities, crypto, and listed stand-ins for private markets.
 - **Economy:** world indexes and key US readings against their normal ranges, each with its history and how it was revised.
 - **Portfolio:** a simulator with probability-weighted regimes, twelve scenarios with adjustable levers, and event odds.
@@ -23,6 +23,8 @@ Google Finance → Google Sheet → src/worker.js (/api/prices) → public/price
 ```
 
 The sheet holds `GOOGLEFINANCE` formulas. The Worker reads it as CSV, reuses each reading for a minute, and falls back to the last good one if the sheet can't be reached. The browser then checks every quote's trading day and range before showing it.
+
+**Companies:** `src/movers.js` keeps the day, week, quarter and year of every S&P 500 company. A Durable Object asks Finnhub about a few each minute, within its free limits, and remembers the answers.
 
 A visitor's portfolio stays in their own browser. Nothing is sent to the server.
 

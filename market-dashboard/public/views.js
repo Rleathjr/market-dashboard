@@ -81,6 +81,7 @@
       setIf('period', S.period);
       heat();
       newsPanel($('news'), S.sel, S.sel === 'SPY' ? 'Broad Market News' : SECT[S.sel] + ' News');
+      Names.show(S.sel);
       Timeline.show(S.sel);
     }
   });
