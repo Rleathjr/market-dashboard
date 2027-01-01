@@ -4,7 +4,7 @@
 // visitor arrives. Instead one Durable Object (a small program with a memory, run by Cloudflare) goes around the
 // companies in the background, some each minute, and keeps what it learns. Visitors read that.
 //   price and last close   every 15 to 25 minutes while the market is open, and once after it closes
-//   week, 3 months, year   once a day, from Finnhub's own figures
+//   week, 3 months, year   once a day, early in the morning, from Finnhub's own figures
 //   who is in the index    once a week, from a public list
 //
 // GET /api/movers?sector=XLK returns { date, have, of, items: [{ s, n, c, d, w, q, y, m }] }: ticker, name, sector fund,
@@ -44,7 +44,8 @@ export function lastClose(now) {
   return now - 4 * DAY;
 }
 const priceDue = (r, now) => !r.pAt || (isOpen(now) ? now - r.pAt > 15 * MINUTE : r.pAt < lastClose(now));
-const pastDue = (r, now) => !r.mAt || r.mAt < lastClose(now) + 3 * 60 * MINUTE && now > lastClose(now) + 3 * 60 * MINUTE;
+// Finnhub works its longer figures out overnight, so they are read at about 5 in the morning in New York.
+const pastDue = (r, now) => { const ready = lastClose(now - 13 * 60 * MINUTE) + 13 * 60 * MINUTE; return !r.mAt || r.mAt < ready; };
 
 // A share split can look like a crash, because the last close is still in old shares. Real moves rarely land on these ratios.
 const looksSplit = x => [2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50].some(k => Math.abs(x * k - 1) < 0.03 || Math.abs(x / k - 1) < 0.03);

@@ -43,7 +43,7 @@ const Names = (() => {
     const over = { d: body?.date ? 'on ' + shortDate(body.date) : 'on the day', w: 'over the past five trading days', q: 'over the past 13 weeks', y: 'over the past 52 weeks' }[span];
     $('nnote').textContent = !items.length ? (held[id]?.failed ? 'Company numbers couldn’t be reached just now.' : 'Getting company numbers…')
       : n < 1 ? `Company numbers are still being gathered. Check back in a few minutes.`
-      : `Price change ${over}, without dividends. Every ${whole ? 'company' : SECT[id] + ' company'} in the S&P 500 is ranked${missing ? `, except ${missing} of ${items.length} that ${missing === 1 ? 'has' : 'have'} no up-to-date number yet` : ''}.`;
+      : `Price change ${over}, without dividends. Every ${whole ? 'company' : SECT[id] + ' company'} in the S&P 500 is ranked${missing ? `, except ${missing} of ${items.length} that ${missing === 1 ? 'has' : 'have'} no up-to-date number yet` : ''}.${span === 'd' ? '' : ' These figures are worked out overnight, so they can be a trading day behind the heat map.'}`;
     if (n < 1) { $('nlist').innerHTML = ''; return; }
     const top = list.slice(0, n), low = list.slice(-n).reverse(), most = Math.max(0.01, ...[...top, ...low].map(x => Math.abs(x[span])));
     const rows = l => l.map((x, i) => `<li><span class="num">${i + 1}</span><span><b>${esc(x.n)}</b> <span class="note">${esc(x.s)}${whole && SECT[x.c] ? ' · ' + SECT[x.c] : ''}</span><i style="width:${q1(Math.max(1, Math.abs(x[span]) / most * 100))}%;background:var(--${x[span] < 0 ? 'dn' : 'up'})"></i></span><b class="num">${change(x[span])}</b></li>`).join('');

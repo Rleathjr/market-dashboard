@@ -48,6 +48,15 @@ test('rounds fill the board within the limits, then rest', async () => {
   assert.equal(b.have, b.of); assert.ok(rounds < 30, `${rounds} rounds`);
   const again = new Movers({ storage: o.ctx.storage }, {}); assert.equal((await ask(again, 'XLK')).items[0].d, 1, 'it remembers');
 });
+test('longer figures are read once each morning', async () => {
+  const o = new Movers({ storage: memory() }, { FINNHUB_KEY: 'k' }), clock = Date.now; let past = 0;
+  globalThis.fetch = async u => { if (!String(u).includes('finnhub')) return new Response('', { status: 500 }); if (String(u).includes('/quote')) return Response.json({ c: 2.2, pc: 2, t: 1 }); past++; return Response.json({ metric: {} }); };
+  const at = async (t, rounds) => { Date.now = () => t; past = 0; for (let i = 0; i < rounds; i++) await o.alarm(); return past; };
+  try {
+    const all = (await ask(o, 'SPY')).of, evening = Date.UTC(2026, 11, 30, 23);
+    assert.equal(await at(evening, 40), all); assert.equal(await at(evening + 5 * 36e5, 5), 0, 'not again that night'); assert.ok(await at(evening + 12 * 36e5, 5) > 0, 'again the next morning');
+  } finally { Date.now = clock; }
+});
 test('told to slow down, it stops asking and tries again later', async () => {
   const o = new Movers({ storage: memory() }, { FINNHUB_KEY: 'k' });
   let calls = 0; globalThis.fetch = async u => { if (!String(u).includes('finnhub')) return new Response('', { status: 500 }); calls++; return new Response('', { status: 429 }); };
