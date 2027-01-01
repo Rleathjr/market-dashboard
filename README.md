@@ -38,6 +38,10 @@ Open `/api/status` on the live site to see whether each source is working.
 
 To use your own prices, copy the sheet, share it as "Anyone with the link, Viewer", and put its address in `market-dashboard/src/worker.js`.
 
+## Checks Before Every Deploy
+
+`market-dashboard/test/model.test.js` checks that the model's numbers add up, point the right way and sit near past market years: stocks fall in a recession, Treasuries follow yields, two kinds of year can't both be near certain. Cloudflare runs it before each deploy and stops if anything fails.
+
 ## Run It Locally
 
 ```

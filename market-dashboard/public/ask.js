@@ -23,8 +23,8 @@
   function sizeOfScenario(i) {
     const l = S.P.lv[SC[i].id];
     if (!l) return 1;
-    const k = Math.max(...Object.entries(SC[i].l).map(([id, x]) => (l[id] ?? 0) / x)), want = scaled(i, k);
-    return k >= 0 && k <= 2.001 && Object.keys({ ...l, ...want }).every(id => Math.abs((l[id] ?? 0) - (want[id] ?? 0)) < 1e-6) ? k : null;
+    const fits = k => { const want = scaled(i, k); return Object.keys({ ...l, ...want }).every(id => Math.abs((l[id] ?? 0) - (want[id] ?? 0)) < 1e-6); };
+    return Array.from({ length: 10 }, (_, n) => (n + 1) / 5).find(fits) ?? null;
   }
   const about = () => {
     const M = App.model();

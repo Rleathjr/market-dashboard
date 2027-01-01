@@ -73,6 +73,17 @@ const Engine = (() => {
   const EBAR = (() => { const e = new Array(NA).fill(0); SC.forEach((s, i) => leverEffect(s.l).forEach((x, a) => { e[a] += Q0[i] * x; })); return e; })();
   const startReturns = prem => targets(prem).map((t, a) => t - EBAR[a]);       // percent
 
+  // ---------- sudden events ----------
+  // The chance of event j in each scenario, given its overall chance e under the odds q. The ties in EVENT_LINK stay
+  // fixed and the level is found so that the average over scenarios is e.
+  const NO_TIE = SC.map(() => 0), logistic = x => 1 / (1 + Math.exp(-x));
+  function eventIn(j, q, e) {
+    const t = EVENT_LINK[EV[j].id];
+    if (!t || !(e > 0 && e < 1)) return NO_TIE.map(() => e);
+    const a = MX.bisect(x => dot(q, t.map(y => logistic(x + y))) - e, -14, 14, 60);
+    return t.map(y => logistic(a + y));
+  }
+
   // ---------- the model for one portfolio state ----------
   // P: { p: odds of each kind of year, sh: share of each scenario within its kind, lv: lever overrides by scenario id,
   //      w: weights in percent, e: event odds in percent, imp: event size against its usual (1 = as listed), prem: stock premium over cash in percent (optional) }
@@ -96,6 +107,7 @@ const Engine = (() => {
       hits: EV.map((e, j) => e.m.map(x => Math.max(-90, x * (P.imp?.[j] ?? 1)) / 100)),   // each event's hit to each holding
       famP: FAM.map(ks => ks.reduce((t, k) => t + q[k], 0))
     };
+    M.pin = M.pe.map((e, j) => eventIn(j, q, e));                 // pin[j][i]: the chance of event j in a year of scenario i
     M.hit = M.hits.map(h => dot(w, h));                           // and to the mix
     M.mean = dot(q, M.m);
     memo = { key, model: M };
@@ -109,9 +121,13 @@ const Engine = (() => {
 
   // ---------- simulation ----------
   // 4,000 paths of monthly returns. Each year draws a scenario from the odds; one month in ten swings 2.2 times as
-  // much (fat tails); each event can strike once in the first year. Results are cached until the inputs change.
+  // much (fat tails); each event can strike once in the first year, more
+  // often in the scenarios it fits. Results are cached until the inputs change.
   // The fan chart needs the spread of values at about twenty points in time, not at every month, so on longer
   // horizons values are kept (and sorted) every second or third month. Every path still runs month by month.
+  // An event is drawn with its chance in that year's scenario. A scenario's return already includes the average damage of
+  // the events that go with it, so that average is taken back out month by month and events only widen the range.
+  const pricedIn = M => NO_TIE.map((_, i) => sum(M.hit.map((h, j) => Math.log(1 + M.pin[j][i] * h))) / 12);
   const PATHS = 4000;
   let buf = new Float64Array(0);
   function simulate(M, years) {
@@ -127,7 +143,7 @@ const Engine = (() => {
     const vol = M.s.map(s => s / Math.sqrt(12) / nz);
     const cum = []; let c = 0; M.q.forEach(x => cum.push(c += x));
     const hitLog = M.hit.map(h => Math.log(1 + h));
-    let priced = 0; M.hit.forEach((h, j) => { priced += Math.log(1 + M.pe[j] * h) / 12; });   // events' average effect is already in prices
+    const priced = pricedIn(M);
     const add = new Float64Array(13);
     let seed = 7;
     const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -142,13 +158,14 @@ const Engine = (() => {
     let deep = 0;
     for (let k = 0; k < K; k++) {
       add.fill(0);
-      for (let j = 0; j < NE; j++) if (rnd() < M.pe[j]) add[1 + Math.floor(rnd() * 12)] += hitLog[j];
       let x = 0, peak = 0, worst = 0, sc = 0;
       buf[k] = 100;
       for (let t = 1; t <= T; t++) {
-        if ((t - 1) % 12 === 0) { const u = rnd() * c; sc = 0; while (sc < NS - 1 && u > cum[sc]) sc++; }
+        // the first year's scenarios are dealt out evenly, so their shares match the odds exactly and not just by chance
+        if ((t - 1) % 12 === 0) { const u = (t === 1 ? (k + rnd()) / K : rnd()) * c; sc = 0; while (sc < NS - 1 && u > cum[sc]) sc++; }
+        if (t === 1) for (let j = 0; j < NE; j++) if (rnd() < M.pin[j][sc]) add[1 + Math.floor(rnd() * 12)] += hitLog[j];
         x += drift[sc] + vol[sc] * gauss() * (rnd() < 0.1 ? 2.2 : 1);
-        if (t <= 12) x += add[t] - priced;
+        if (t <= 12) x += add[t] - priced[sc];
         if (x > peak) peak = x; else if (x - peak < worst) worst = x - peak;
         if (t % step === 0) buf[t / step * K + k] = 100 * Math.exp(x);
       }
@@ -180,14 +197,13 @@ const Engine = (() => {
       spare = r * Math.sin(th);
       return r * Math.cos(th);
     };
-    let priced = 0; M.hit.forEach((h, j) => { priced += Math.log(1 + M.pe[j] * h) / 12; });
-    const add = new Float64Array(13), events = [], kinds = [], v = [100];
-    for (let j = 0; j < NE; j++) if (rnd() < M.pe[j]) { add[1 + Math.floor(rnd() * 12)] += Math.log(1 + M.hit[j]); events.push(j); }
+    const priced = pricedIn(M), add = new Float64Array(13), events = [], kinds = [], v = [100];
     let x = 0, sc = 0;
     for (let t = 1; t <= T; t++) {
       if ((t - 1) % 12 === 0) { const u = rnd() * c; sc = 0; while (sc < NS - 1 && u > cum[sc]) sc++; kinds.push(sc); }
+      if (t === 1) for (let j = 0; j < NE; j++) if (rnd() < M.pin[j][sc]) { add[1 + Math.floor(rnd() * 12)] += Math.log(1 + M.hit[j]); events.push(j); }
       x += (Math.log(1 + M.m[sc]) - M.s[sc] * M.s[sc] / 2) / 12 + M.s[sc] / Math.sqrt(12) / nz * gauss() * (rnd() < 0.1 ? 2.2 : 1);
-      if (t <= 12) x += add[t] - priced;
+      if (t <= 12) x += add[t] - priced[sc];
       v.push(100 * Math.exp(x));
     }
     return { v, kinds, events };
@@ -279,6 +295,9 @@ const Engine = (() => {
 
   // ---------- growth-optimal sizing (Kelly 1956) ----------
   // Long-run growth rate from holding f times the mix with the rest in cash (borrowing at the cash rate above 1).
+  // Each event's average effect on growth: what it takes when it strikes, less what was already priced in.
+  const strike = (q, pin, h) => { const l = Math.log(1 + h); let s = 0; for (let i = 0; i < NS; i++) if (q[i] > 0) s += q[i] * (pin[i] * l - Math.log(1 + pin[i] * h)); return s; };
+  const strikeSlope = (q, pin, h) => { const l = 1 / (1 + h); let s = 0; for (let i = 0; i < NS; i++) if (q[i] > 0) s += q[i] * (pin[i] * l - pin[i] / (1 + pin[i] * h)); return s; };
   function growthOf(M, f) {
     let g = 0;
     for (let i = 0; i < NS; i++) if (M.q[i] > 0) {
@@ -287,9 +306,9 @@ const Engine = (() => {
       g += M.q[i] * (Math.log(b) - f * f * M.s[i] * M.s[i] / 2);
     }
     for (let j = 0; j < NE; j++) {
-      const h = f * M.hit[j], p = M.pe[j];
+      const h = f * M.hit[j];
       if (1 + h <= 0) return -Infinity;
-      g += p * Math.log(1 + h) - Math.log(1 + p * h);
+      g += strike(M.q, M.pin[j], h);
     }
     return g;
   }
@@ -318,14 +337,14 @@ const Engine = (() => {
       for (let i = 0; i < NS; i++) if (q[i] > 0) { const b = 1 + dot(w, M.R[i]); if (b <= 0) return -Infinity; g += q[i] * Math.log(b); }
       let v = 0; for (let a = 0; a < NA; a++) if (w[a]) v += w[a] * dot(Sbar[a], w);
       g -= v / 2;
-      for (let j = 0; j < NE; j++) { const h = dot(w, M.hits[j]), p = M.pe[j]; g += p * Math.log(1 + h) - Math.log(1 + p * h); }
+      for (let j = 0; j < NE; j++) { g += strike(q, M.pin[j], dot(w, M.hits[j])); }
       return g;
     };
     const grad = w => {
       const g = new Array(NA).fill(0);
       for (let i = 0; i < NS; i++) if (q[i] > 0) { const k = q[i] / (1 + dot(w, M.R[i])); for (let a = 0; a < NA; a++) g[a] += k * M.R[i][a]; }
       for (let a = 0; a < NA; a++) g[a] -= dot(Sbar[a], w);
-      for (let j = 0; j < NE; j++) { const h = dot(w, M.hits[j]), p = M.pe[j], k = p / (1 + h) - p / (1 + p * h); for (let a = 0; a < NA; a++) g[a] += k * M.hits[j][a]; }
+      for (let j = 0; j < NE; j++) { const k = strikeSlope(q, M.pin[j], dot(w, M.hits[j])); for (let a = 0; a < NA; a++) g[a] += k * M.hits[j][a]; }
       return g;
     };
     return { value, grad };
@@ -501,7 +520,7 @@ const Engine = (() => {
   return {
     NA, NSEC, NS, NE, BOND, GOLD, CASH, FAM, PATHS, MKT, BETA, PREMIA, SECTOR_COV, SECTOR_COR, Q0,
     quad, cov, regimeCov, setRates, getRates, premiumOf, targets, startReturns, probsFrom, leverEffect,
-    model, mixOn, simulate,
+    model, mixOn, simulate, eventIn,
     samplePath, pool, tilt, weightFn, cpt, growthOf, kelly, growthFn, growthOpt, hrp, bridge, volOf, bets,
     sharedBits, noiseBits, corrFloor, deflatedSharpe, yearsNeeded, infoValue
   };

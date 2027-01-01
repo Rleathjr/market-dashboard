@@ -2,7 +2,7 @@
 //
 // 1. Odds share 100%. Only one kind of year can happen, so raising one lowers the others in proportion.
 // 2. Events and years inform each other. A credit crisis is likelier in a Credit Crunch year, so raising either raises
-//    the other. EVENT_LINK holds the strength of each tie as a log odds ratio. A change of odds rescales the table of
+//    the other. EVENT_LINK (scen.js) holds the strength of each tie as a log odds ratio. A change of odds rescales the table of
 //    scenario against event and leaves those ties alone (Jeffrey's rule, 1965), so moving a control there and back
 //    returns everything to where it was. Events touch each other only through the scenarios they share.
 // 3. A scenario stays what its name says. LIMITS stops a lever before it would turn a recession into a boom.
@@ -12,25 +12,13 @@
 //
 // The numbers in EVENT_LINK, LIMITS and PUSH are illustrative guesses. Their directions are the usual textbook ones.
 const Links = (() => {
-  const S = SC.length, none = SC.map(() => 0);
-  //         Soft Boom Slow  Long Melt Comm  Oil Trade Debt  Mild Crunch Bust
-  const EVENT_LINK = {
-    fed:    [-.5, 0, -.5, 1.5, .7, .9, .5, .3, .3, -1.2, -1.8, -1.5],
-    cool:   [1.6, .9, .6, -1.2, -.3, -1.3, -1.8, -1.2, -.6, .6, .7, .5],
-    ai:     [-.6, -1.2, -.2, .2, -1, 0, .4, .5, .5, .6, 1.1, 2.5],
-    china:  [-.5, -.3, -.2, 0, -.2, .2, .3, 2.5, .3, .2, .3, .3],
-    oil:    [-.7, -.5, -.4, .2, .1, 1.3, 2.8, .2, .1, -.5, -.6, -.6],
-    cred:   [-1, -1, -.5, .3, 0, -.2, .3, .3, 1.2, .7, 2.6, 1],
-    beat:   [.6, 1.5, -.2, .3, 1.3, .4, -.8, -.8, -.7, -1.5, -2, -1.4],
-    usd:    [.2, 0, .1, -.7, -.2, .6, 0, -.4, 1.5, .4, .3, .3],
-    taiwan: [-.2, 0, 0, 0, 0, 0, .2, 1, .1, .1, .4, .6]
-  };
+  const none = SC.map(() => 0);
   // By kind of year first, then by scenario: [lowest, highest, why].
   const LIMITS = [
     { growth: [-.5, 4, 'steady growth means the economy isn’t shrinking'], infl: [-3, .3, 'steady growth means prices calm down'] },
     { growth: [0, 4, 'overheating means growth is strong'], infl: [0, 4, 'overheating means prices keep climbing'] },
-    { growth: [-6, 0, 'stagflation means growth stalls'], infl: [0, 4, 'stagflation means prices keep climbing'] },
-    { growth: [-6, -.3, 'a recession means the economy shrinks'], infl: [-3, .5, 'a slump with fast-rising prices would be stagflation'] }];
+    { growth: [-6, -.5, 'stagflation means growth stalls'], infl: [0, 4, 'stagflation means prices keep climbing'] },
+    { growth: [-6, -1.5, 'a recession means growth well below its usual pace'], infl: [-3, .5, 'a slump with fast-rising prices would be stagflation'] }];
   const OWN = {
     soft: { infl: [-3, -.1, 'a soft landing means inflation cools'] }, boom: { prod: [.1, 3, 'this boom comes from workers getting more done'] },
     long: { fed: [0, 3, 'here the Fed keeps rates high'] }, melt: { ai: [5, 60, 'this boom comes from AI spending'] },
@@ -56,13 +44,7 @@ const Links = (() => {
   // ---------- odds ----------
   const parts = (w, start) => { const t = MX.sum(w); return t > 1e-9 ? w.map(x => x / t) : parts(start); };
   const chances = (p, sh) => { const k = parts(p, REG.map(r => r.p)), q = [...none]; Engine.FAM.forEach((ks, f) => parts(ks.map(i => sh[i]), ks.map(i => SC[i].sh)).forEach((x, n) => { q[ks[n]] = k[f] * x; })); return q; };
-  // The chance of event j in each scenario, given its overall chance e under the odds q.
-  const logistic = x => 1 / (1 + Math.exp(-x));
-  function within(j, q, e) {
-    const t = EVENT_LINK[EV[j].id] || none;
-    const a = MX.bisect(x => MX.dot(q, t.map(y => logistic(x + y))) - e, -14, 14, 60);
-    return t.map(y => logistic(a + y));
-  }
+  const within = Engine.eventIn;                     // the chance of event j in each scenario, given its overall chance
   // Move to new odds of years and scenarios, and let the events follow. `fixed` is an event that must keep its odds.
   function settle(P, from, p, sh, fixed = -1) {
     const before = chances(from.p, from.sh), after = chances(p, sh);

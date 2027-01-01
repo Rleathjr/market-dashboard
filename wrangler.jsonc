@@ -4,5 +4,7 @@
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./market-dashboard/public" },
   "keep_vars": true,
+  // Checks that the numbers make sense before every deploy. If one fails, the deploy stops and the live site stays as it was.
+  "build": { "command": "node --test market-dashboard/test/*.test.js" },
   "observability": { "enabled": true }
 }
