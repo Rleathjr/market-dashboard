@@ -4,34 +4,21 @@
 //   /api/economy  gold, oil and the main US economic readings
 //   /api/assets   prices for one group of assets, such as /api/assets?group=crypto
 //   /api/history  the past of one economic reading and how it was revised, such as /api/history?id=gdp
+//   /api/movers   how each company of a sector has done, such as /api/movers?sector=XLK (see movers.js)
 //   /api/status   whether each outside source is working, and why not
 //
 // GET /api/prices returns { values, readAt }: the cells of the price sheet, as rows of text. The page checks
 // the numbers (public/prices.js). To read another sheet, share it as "Anyone with the link, Viewer" and change SHEET,
 // or set SHEET_CSV_URL in Cloudflare, which takes its place.
 
+import { parseCSV } from './csv.js';
+import { Movers, SECTORS } from './movers.js';
+export { parseCSV, Movers };
+
 const SHEET = 'https://docs.google.com/spreadsheets/d/1-DCGjnuvYW_hLx-v3RyyuyH2lUL0u6-Z47Er0iUc6fw/export?format=csv&gid=0';
 
 const FRESH_FOR = 60;                               // seconds a copy of the sheet is reused before it is read again
 let last = null;                                    // the last good reading, used if the sheet can't be reached
-
-// Comma-separated text to rows of cells. Quoted cells may hold commas, quotes ("") and line breaks.
-export function parseCSV(text) {
-  const rows = [[]];
-  let cell = '', quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c !== '"') cell += c;
-      else if (text[i + 1] === '"') { cell += '"'; i++; }
-      else quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === ',' || c === '\n') { rows.at(-1).push(cell); cell = ''; if (c === '\n') rows.push([]); }
-    else if (c !== '\r') cell += c;
-  }
-  rows.at(-1).push(cell);
-  return rows.filter(r => r.some(Boolean));
-}
 
 const json = (body, status = 200, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff' } });
 
@@ -269,6 +256,20 @@ async function past(id, env) {
   return points ? json({ points, revisions: revisions || [] }, 200, 'public, max-age=600') : json({ error: 'History is unavailable right now' }, 502);
 }
 
+// ---------- companies ----------
+const boards = {};                                  // by sector: { body, at }
+async function movers(sector, env) {
+  if (!SECTORS.includes(sector)) return json({ error: 'Unknown sector' }, 400);
+  const b = boards[sector];
+  if (b && Date.now() - b.at < 6e4) return json(b.body, 200, 'public, max-age=60');
+  try {
+    const reply = await env.MOVERS.get(env.MOVERS.idFromName('board')).fetch('https://movers/?sector=' + sector);
+    if (!reply.ok) throw new Error('answered ' + reply.status);
+    boards[sector] = { body: await reply.json(), at: Date.now() };
+    return json(boards[sector].body, 200, 'public, max-age=60');
+  } catch (e) { console.error('Movers:', e.message); return json({ error: 'Company numbers are unavailable right now' }, 502); }
+}
+
 // ---------- status ----------
 // In words, for whoever looks after the site. It never includes a key.
 async function status(env) {
@@ -278,15 +279,17 @@ async function status(env) {
     catch (e) { return e.name === 'TimeoutError' ? 'took too long to answer' : /^(Finnhub|XAUS|FRED|Coinbase) (answered|gave)/.test(e.message) ? e.message : 'could not be reached'; }
   };
   const [news, goldPrice, fredData, funds, crypto] = await Promise.all([say(env.FINNHUB_KEY?.trim(), 'FINNHUB_KEY', k => gather('XLK', k)), say('', '', gold), say(env.FRED_KEY?.trim(), 'FRED_KEY', k => fred('jobs', k)), say(env.FINNHUB_KEY?.trim(), 'FINNHUB_KEY', k => quote('TLT', k)), say('', '', () => coin('BTC'))]);
-  return json({ news, gold: goldPrice, economy: fredData, funds, crypto });
+  const names = await movers('SPY', env).then(r => r.json()).then(b => b.error ? b.error : `${b.have} of ${b.of} companies have a price for ${b.date}, and ${b.known} have longer figures`);
+  return json({ news, gold: goldPrice, economy: fredData, funds, crypto, companies: names });
 }
 
 export default {
   async fetch(request, env) {
     const { pathname, searchParams } = new URL(request.url);
-    if (!['/api/prices', '/api/news', '/api/economy', '/api/assets', '/api/history', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
+    if (!['/api/prices', '/api/news', '/api/economy', '/api/assets', '/api/history', '/api/movers', '/api/status'].includes(pathname)) return json({ error: 'Not found' }, 404);
     if (request.method !== 'GET') return json({ error: 'Use GET' }, 405);
     if (pathname === '/api/status') return status(env);
+    if (pathname === '/api/movers') return movers(searchParams.get('sector') || '', env);
     if (pathname === '/api/economy') return economy(env);
     if (pathname === '/api/assets') return assets(searchParams.get('group') || '', env);
     if (pathname === '/api/history') return past(searchParams.get('id') || '', env);

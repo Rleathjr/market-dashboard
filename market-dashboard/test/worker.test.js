@@ -121,11 +121,11 @@ test('economy: old readings are refused', async () => {
 });
 test('status says what is wrong without giving a key away', async () => {
   mock.method(globalThis, 'fetch', sources());
-  assert.deepEqual(await (await get('/api/status', ALL)).json(), { news: 'working', gold: 'working', economy: 'working', funds: 'working', crypto: 'working' });
-  assert.deepEqual(await (await get('/api/status', {})).json(), { news: 'FINNHUB_KEY is missing', gold: 'working', economy: 'FRED_KEY is missing', funds: 'FINNHUB_KEY is missing', crypto: 'working' });
+  assert.deepEqual(await (await get('/api/status', ALL)).json(), { news: 'working', gold: 'working', economy: 'working', funds: 'working', crypto: 'working', companies: 'Company numbers are unavailable right now' });
+  assert.deepEqual(await (await get('/api/status', {})).json(), { news: 'FINNHUB_KEY is missing', gold: 'working', economy: 'FRED_KEY is missing', funds: 'FINNHUB_KEY is missing', crypto: 'working', companies: 'Company numbers are unavailable right now' });
   mock.restoreAll(); mock.method(console, 'error', () => {});
   mock.method(globalThis, 'fetch', sources({ fred: true, gold: true, quote: true }));
-  assert.equal(await (await get('/api/status', ALL)).text(), '{"news":"working","gold":"XAUS answered 429","economy":"FRED answered 400","funds":"Finnhub answered 429","crypto":"working"}');
+  assert.equal(await (await get('/api/status', ALL)).text(), '{"news":"working","gold":"XAUS answered 429","economy":"FRED answered 400","funds":"Finnhub answered 429","crypto":"working","companies":"Company numbers are unavailable right now"}');
 });
 test('assets: each group, leaving out what fails', async () => {
   mock.method(globalThis, 'fetch', sources());

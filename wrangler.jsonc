@@ -6,5 +6,8 @@
   "keep_vars": true,
   // Checks that the numbers make sense before every deploy. If one fails, the deploy stops and the live site stays as it was.
   "build": { "command": "node --test market-dashboard/test/*.test.js" },
+  // The background round of company prices (src/movers.js) and its memory.
+  "durable_objects": { "bindings": [{ "name": "MOVERS", "class_name": "Movers" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Movers"] }],
   "observability": { "enabled": true }
 }
