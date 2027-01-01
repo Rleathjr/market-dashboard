@@ -1,4 +1,4 @@
-# Sector Market Dashboard
+# Market Dashboard
 
 Built by [Randall Leath](https://github.com/Rleathjr). [See it live](https://market-dashboard.rfljreducation.workers.dev/).
 
